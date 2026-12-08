@@ -235,6 +235,29 @@ export default class Agents extends View {
         .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))));
   }
 
+  // The block is only as tall as its rows, so it hugs the foot of the sidebar and the
+  // projects above get the rest. Asked of the layout only when the need changes.
+  fit(collapsed, list, groups, all) {
+    if (collapsed) return;
+    let h = 41 + 6;
+    if (!list.length) h += 44;
+    for (const g of groups) {
+      h += 30;
+      if (this.folded.has(g.id)) continue;
+      for (const a of g.members) {
+        h += 30;
+        if (!this.folded.has(a.address)) h += 26 * this.tree(all, a.address).length;
+      }
+    }
+    const cap = Math.max(160, Math.floor((window()?.height ?? 900) * 0.45));
+    h = Math.min(Math.max(h, 90), cap);
+    const now = find(layout(), "agents")?.size?.px;
+    if (now !== h && this.fitted !== h) {
+      this.fitted = h;
+      run("layout.resize", { id: "agents", px: h });
+    }
+  }
+
   peek(addr) {
     run("terminal.peek", { terminal: addr });
   }
@@ -293,8 +316,9 @@ export default class Agents extends View {
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
     const sort = sortOf();
-    let list = agents();
-    this.listed = new Map(list.map((a) => [a.address, a.status]));
+    // Only what moves: working, blocked, or finished unseen. Idle agents are in the tree already.
+    let list = agents().filter((a) => a.status !== "idle" || a.pinned || (a.address === this.held?.address && this.held.rank === RANK.done));
+    this.listed = new Map(agents().map((a) => [a.address, a.status]));
     const all = terminals();
     this.migratePins(all);
     const shown = focused()?.agent;
@@ -478,13 +502,13 @@ export default class Agents extends View {
     const rows = collapsed
       ? list.flatMap(withKids)
       : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+    this.fit(collapsed, list, groups, all);
 
+    // Bottom-aligned: the header and list sit at the foot of the sidebar, space above them.
     return v_flex()
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .border_t(1)
-      .border_color(t.border)
       .text_size(13)
       .when(!collapsed, (el) =>
         el.child(
@@ -494,10 +518,12 @@ export default class Agents extends View {
             .pt(14)
             .pb(5)
             .flex_none()
+            .border_t(1)
+            .border_color(t.border)
             .items_center()
             .justify_between()
             .child(h_flex().gap(6).items_center().text_size(11.5).font_medium()
-              .child(div().text_color(t.dim).child("Agents"))
+              .child(div().text_color(t.dim).child("Active"))
               .when(list.length > 0, (el) => el.child(div().text_color(t.dim).child(String(list.length))))
               .when(needs > 0, (el) => el.child(div().text_color(t.blocked).child(`\u00b7 ${needs} need${needs === 1 ? "s" : ""} you`))))
             .child(
@@ -513,9 +539,9 @@ export default class Agents extends View {
         ),
       )
       .when(list.length === 0 && !collapsed, (el) =>
-        el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
+        el.child(div().px(12).text_size(12).text_color(t.dim).child(agents().length ? "All quiet. Agents show up here while they work, finish, or need you." : "No agent status yet. Agents show up here when they report their status.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
+      .child(v_flex().id("ag-list").flex_1().min_h(0).pb(6).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
