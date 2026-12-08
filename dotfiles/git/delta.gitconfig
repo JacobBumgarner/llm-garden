@@ -1,12 +1,16 @@
-# Delta as git's diff pager. Included from ~/.gitconfig via:
+# Delta as git's diff pager, and nvim as git's editor. Included from ~/.gitconfig via:
 #   [include]
 #       path = ~/.config/git/delta.gitconfig
 [core]
 	pager = delta
+	# Set here rather than via $EDITOR: launchd-started tools (herdr's lazygit) never read .zshrc.
+	editor = nvim
 [interactive]
 	diffFilter = delta --color-only
 [delta]
 	navigate = true
 	line-numbers = true
-	dark = true
-	syntax-theme = Visual Studio Dark+
+	# Left unset so delta detects light vs dark terminals itself (Monokai Extended / GitHub).
+	# Forcing these broke diffs on light terminals.
+	# dark = true
+	# syntax-theme = Visual Studio Dark+
