@@ -67,6 +67,7 @@ const MODEL_COLOR: Record<string, string> = {
 
 const MODEL_ALIAS: Record<string, string> = {
 	"claude-fable-5-1": "fable 5.1",
+	"claude-fable-5-2": "fable 5.2",
 	"claude-opus-5-5": "opus 5.5",
 	"claude-sonnet-5-5": "sonnet 5.5",
 	"claude-opus-4.8[1m]": "opus 4.8",
