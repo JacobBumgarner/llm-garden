@@ -28,9 +28,7 @@
  * message, which wakes an idle orchestrator unless the run was started with
  * `notify: "quiet"`. An activity feed publishes every message a delegate
  * completes as `subagent:activity`, keyed by the tool call that started or
- * last resumed the run, for the focus-mode actions panel to nest. Inside a cmux workspace, a progress reporter mirrors the
- * live runs onto the workspace progress bar (`done/total agents`) and clears
- * it when none is left. A live view publishes the queued, running, and paused
+ * last resumed the run, for the focus-mode actions panel to nest. A live view publishes the queued, running, and paused
  * runs on `pi.events` as `subagent:live`, each flagged when stalled, `/subagents` opens a bordered
  * overlay that lists running runs above finished ones with keys to stop,
  * restart, steer, or answer the selected one, or open the focus-mode actions panel
@@ -60,7 +58,6 @@ import { createActivityFeed } from "./activity.ts";
 import { type AgentConfig, type AgentScope, describeAgents, discoverAgents } from "./agents.ts";
 import { type BriefConfig, describeBriefs, discoverBriefs } from "./briefs.ts";
 import { type BlockedCalls, createBlockedCalls, type DetachReason, shouldDetachOnInput } from "./blocked.ts";
-import { createCmuxProgress } from "./cmux.ts";
 import { createCourier, RESULT_MESSAGE_TYPE, stripNoticeHeader, type ResultMessageDetails } from "./courier.ts";
 import {
 	aggregateUsage,
@@ -669,7 +666,6 @@ export default function (pi: ExtensionAPI) {
 			}),
 			createLiveView(pi, created, () => latestCtx),
 			createActivityFeed(created, pi.events),
-			createCmuxProgress(created),
 		];
 		return created;
 	};

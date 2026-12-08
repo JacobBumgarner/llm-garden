@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import {
-	childEnv,
 	DelegateClient,
 	START_DEADLINE_MS,
 	STDERR_TAIL_CHARS,
@@ -81,16 +80,6 @@ test("start passes --mode rpc before the caller's args", async () => {
 	assert.equal(spawned.length, 1);
 	assert.equal(spawned[0].command, "pi-fake");
 	assert.deepEqual(spawned[0].args, ["--mode", "rpc", "--no-session"]);
-});
-
-test("start spawns the child with cmux pi hooks disabled so it does not report to the parent's sidebar entry", async () => {
-	const { spawned } = await started();
-	assert.equal(spawned[0].env.CMUX_PI_HOOKS_DISABLED, "1");
-});
-
-test("childEnv keeps the base environment and only adds the hook switch", () => {
-	const env = childEnv({ PATH: "/bin", CMUX_SURFACE_ID: "surface-1" });
-	assert.deepEqual(env, { PATH: "/bin", CMUX_SURFACE_ID: "surface-1", CMUX_PI_HOOKS_DISABLED: "1" });
 });
 
 test("start sends get_state and resolves on its response", async () => {

@@ -50,19 +50,6 @@ export type DelegateSpawn = (
 	options: { cwd: string; env: NodeJS.ProcessEnv },
 ) => DelegateChild;
 
-/**
- * The child's environment: the parent's, with cmux's pi hooks turned off.
- *
- * A child inherits `CMUX_SURFACE_ID`, so the cmux-generated pi extension it loads would report
- * the child's session start, every tool call, and its stop to the parent's sidebar entry.
- * That flips the entry back to "running" after the parent reports done and clears its
- * "needs input" state while a question is open. Setting `CMUX_PI_HOOKS_DISABLED` keeps the
- * child quiet, so only the parent reports to cmux.
- */
-export function childEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-	return { ...base, CMUX_PI_HOOKS_DISABLED: "1" };
-}
-
 export interface DelegateClientOptions {
 	/** Flags for the child. The client prepends `--mode rpc`. */
 	args: string[];
@@ -116,7 +103,7 @@ export class DelegateClient {
 	async start(): Promise<void> {
 		if (this.child) throw new Error("Delegate client already started");
 		const { command, args } = this.invocation();
-		const child = (this.options.spawn ?? defaultSpawn)(command, args, { cwd: this.options.cwd, env: childEnv() });
+		const child = (this.options.spawn ?? defaultSpawn)(command, args, { cwd: this.options.cwd, env: process.env });
 		this.child = child;
 		this.attach(child);
 		await this.awaitReady(child);
