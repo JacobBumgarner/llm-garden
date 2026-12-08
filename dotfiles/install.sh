@@ -18,14 +18,11 @@ install_file() {
 }
 
 install_file "$DIR/ghostty/config" "$HOME/.config/ghostty/config"
-install_file "$DIR/cmux/cmux.json" "$HOME/.config/cmux/cmux.json"
-install_file "$DIR/cmux/sidebars/agents.js" "$HOME/.config/cmux/sidebars/agents.js"
-install_file "$DIR/pi/extensions/cmux-needs-input.ts" "$HOME/.pi/agent/extensions/cmux-needs-input.ts"
-install_file "$DIR/herdr/layouts/projects.json" "$HOME/.config/herdr-app/layouts/projects.json"
-install_file "$DIR/herdr/mods/my-agents/main.js" "$HOME/.config/herdr-app/mods/my-agents/main.js"
-install_file "$DIR/herdr/mods/my-agents/mod.json" "$HOME/.config/herdr-app/mods/my-agents/mod.json"
-install_file "$DIR/herdr/mods/my-projects/main.js" "$HOME/.config/herdr-app/mods/my-projects/main.js"
-install_file "$DIR/herdr/mods/my-projects/mod.json" "$HOME/.config/herdr-app/mods/my-projects/mod.json"
+install_file "$DIR/herdr/layouts/greenhouse.json" "$HOME/.config/herdr-app/layouts/greenhouse.json"
+for mod in my-agents my-projects my-tabs my-picker my-chrome my-pane lazygit; do
+  for f in "$DIR"/herdr/mods/"$mod"/*; do install_file "$f" "$HOME/.config/herdr-app/mods/$mod/$(basename "$f")"; done
+done
+install_file "$DIR/herdr/keys.json" "$HOME/.config/herdr-app/keys.json"
 install_file "$DIR/lazygit/config.yml" "$HOME/.config/lazygit/config.yml"
 install_file "$DIR/git/delta.gitconfig" "$HOME/.config/git/delta.gitconfig"
 
