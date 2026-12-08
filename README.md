@@ -20,8 +20,7 @@ These days I am exclusively using the `pi` harness for development work.
   - [pi](#pi)
   - [Claude Code](#claude-code)
 - [Configs](#configs)
-  - [Dotfiles](#dotfiles)
-  - [New Mac setup](#new-mac-setup)
+- [Archive](#archive)
 
 ## pi extensions
 
@@ -80,50 +79,13 @@ Update with `/plugin marketplace update llm-garden`.
 
 ## Configs
 
-Below are a list of configs and an installation script to ensure these
-extensions can be easily migrated to a new computer.
+[`dotfiles/`](dotfiles/) holds my Mac configs and the new Mac setup steps.
+The terminal app I'm using at the time has its own folder and README there,
+currently [`dotfiles/herdr/`](dotfiles/herdr/).
 
-### Dotfiles
+## Archive
 
-| File | Location |
-| --- | --- |
-| `dotfiles/ghostty/config` | `~/.config/ghostty/config` |
-| `dotfiles/cmux/cmux.json` | `~/.config/cmux/cmux.json` |
-| `dotfiles/cmux/sidebars/agents.js` | `~/.config/cmux/sidebars/agents.js` |
-| `dotfiles/pi/extensions/cmux-needs-input.ts` | `~/.pi/agent/extensions/cmux-needs-input.ts` |
-| `dotfiles/herdr/layouts/projects.json` | `~/.config/herdr-app/layouts/projects.json` |
-| `dotfiles/herdr/mods/my-agents/` | `~/.config/herdr-app/mods/my-agents/` |
-| `dotfiles/herdr/mods/my-projects/` | `~/.config/herdr-app/mods/my-projects/` |
-| `dotfiles/lazygit/config.yml` | `~/.config/lazygit/config.yml` |
-| `dotfiles/git/delta.gitconfig` | `~/.config/git/delta.gitconfig` |
-
-### New Mac setup
-
-```
-brew bundle --file dotfiles/Brewfile   # lazygit, delta, gh, ripgrep, tmux, tuicr, ghostty, cmux
-sh dotfiles/install.sh                 # copy configs into place, add the delta include to ~/.gitconfig
-```
-
-`install.sh` copies one way, repo to live. It refuses to overwrite a live file
-that differs from the repo copy, so merge or move the existing file first. To
-keep a live edit, copy it back into `dotfiles/` by hand before committing.
-
-`~/.gitconfig` itself isn't tracked (it holds name and email). The script adds
-an `include.path` pointing at `delta.gitconfig` instead.
-
-`pi` installs separately, see the pi section above.
-
-### Herdr
-
-`dotfiles/herdr/` holds a personal [Herdr](https://herdr.dev) layout and the
-mods it points at. `projects.json` is a clone of Herdr's `main` layout with the
-bottom status bar removed, the spaces block pointed at `my-projects`, and the
-agents block at `my-agents`. `my-projects` clones the stock `spaces` mod and
-lists each repo's tabs under it (session name, age, status), so several agents
-on separate projects in one repo stay visible. `my-agents` clones `agents`:
-its header shows the agent count and how many need you, and each row leads
-with the session name, repo dim after it. Both strip pi's `π - … - <folder>`
-title decoration. Herdr regenerates `jsconfig.json` and `gpui-kit.d.ts` inside each mod
-folder on start, so those aren't tracked. After `install.sh`, pick the layout
-with `herdr-app do layout.switch --name projects` or `ctrl-shift-l`.
+`archive/` keeps tools and configs I've stopped using. Nothing under it is
+installed or loaded. [`archive/cmux/`](archive/cmux/) holds my
+[cmux](https://github.com/manaflow-ai/cmux) setup from before I moved to Herdr.
 
