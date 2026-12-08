@@ -5,7 +5,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { spaces, machines, panes, run, nextCommand, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -83,7 +83,17 @@ function tabLabel(tab, lead, spaceName) {
 export default class Spaces extends View {
   init(_props, cx) {
     this.foldedSpaces = new Set(JSON.parse(localStorage.getItem("spaces.folded") ?? "[]"));
+    this.flat = [];
     cx.timer.every(30000, (cx) => cx.notify());
+    // Keys bound to my-projects.next / .prev / .fold land here.
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const c = await nextCommand();
+        if (c === "next" || c === "prev") this.step(c === "next" ? 1 : -1);
+        else if (c === "fold") this.foldAll();
+        cx.notify();
+      }
+    });
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -107,6 +117,38 @@ export default class Spaces extends View {
     // `git status` walks the whole tree, on another machine a process there:
     // only when its answer could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
+  }
+
+
+  // The rows as shown, top to bottom: a space's tabs when listed, else the space itself.
+  step(dir) {
+    const rows = this.flat;
+    if (!rows.length) return;
+    const sp = spaces();
+    const active = sp.find((s) => s.active);
+    const tab = active?.tabs?.find((t) => t.active);
+    let i = rows.findIndex((r) => r.tab ? r.tab === tab?.id : r.space === active?.id);
+    if (i < 0) i = rows.findIndex((r) => r.space === active?.id);
+    const next = rows[(i + dir + rows.length) % rows.length];
+    if (next.space !== active?.id) run("space.select", { id: next.space });
+    if (next.tab) run("tab.select", { id: next.tab });
+  }
+
+  // Fold every repo that lists tabs; if all are folded, open them.
+  foldAll() {
+    const ids = spaces().filter((w) => this.lists(w)).map((w) => w.id);
+    const allFolded = ids.every((id) => this.foldedSpaces.has(id));
+    if (allFolded) ids.forEach((id) => this.foldedSpaces.delete(id));
+    else ids.forEach((id) => this.foldedSpaces.add(id));
+    localStorage.setItem("spaces.folded", JSON.stringify([...this.foldedSpaces]));
+  }
+
+  shownTabs(w) {
+    return (w.tabs ?? []).filter((tab) => !tab.settled);
+  }
+  lists(w) {
+    const tabs = this.shownTabs(w);
+    return tabs.length > 1 || tabs.some((tab) => tab.status || tab.named);
   }
 
   checkNew(cx) {
@@ -407,17 +449,19 @@ export default class Spaces extends View {
   // A space row, then its tabs when they say something.
   expanded(r, t) {
     const { w } = r;
-    const tabs = (w.tabs ?? []).filter((tab) => !tab.settled);
+    const tabs = this.shownTabs(w);
     const lead = this.leads ?? new Map();
-    const show = tabs.length > 1 || tabs.some((tab) => tab.status || tab.named);
+    const show = this.lists(w);
     const folded = this.foldedSpaces.has(w.id);
+    if (show) tabs.forEach((tab) => this.flat.push({ space: w.id, tab: tab.id }));
+    else this.flat.push({ space: w.id, tab: null });
     const head = this.row(r, t, show, folded);
     if (!show || folded) return v_flex().flex_none().child(head);
     return v_flex().flex_none().child(head).children(tabs.map((tab) => this.tabRow(w, tab, lead.get(tab.id), t)));
   }
 
   tabStatus(t, status) {
-    if (status === "working") return svg("mods/workspace-chrome/spinner.svg").size(11).mx(1).flex_none().text_color(t.working).spin(900);
+    if (status === "working") return svg("mods/my-chrome/spinner.svg").size(11).mx(1).flex_none().text_color(t.working).spin(2000);
     if (status === "blocked") return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
     if (status === "done") return div().size(7).mx(3).flex_none().rounded(4).bg(t.done);
     if (status === "idle") return div().size(7).mx(3).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
@@ -564,6 +608,7 @@ export default class Spaces extends View {
     }
     if (changed) setShared("space.colors", kept);
     // The pane that stands for each tab: its agent, else its focused terminal, else its first.
+    this.flat = [];
     this.leads = new Map();
     for (const p of panes()) {
       if (!p.terminal) continue;
