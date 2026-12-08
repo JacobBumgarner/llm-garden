@@ -29,10 +29,22 @@ function toggleSidebar() {
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
 // pi titles read "π - <session> - <folder>": the session alone is the news.
 function tidy(title, spaceName) {
-  let s = clean(title);
-  s = s.replace(/^π\s*[-·]\s*/u, "");
-  if (spaceName) s = s.replace(new RegExp(`\\s[-·]\\s${spaceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "");
-  return s.trim();
+  const s = clean(title);
+  // "π - <session> - <folder>": keep the session. Older pi: "π - <session>".
+  if (/^π/u.test(s)) {
+    const parts = s.split(/\s[-·]\s/u);
+    return (parts.length >= 3 ? parts.slice(1, -1) : parts.slice(1)).join(" - ").trim();
+  }
+  if (spaceName) return s.replace(new RegExp(`\\s[-·]\\s${spaceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "").trim();
+  return s;
+}
+
+// The session part of a pi title, or null when pi has no session name yet.
+function piSession(title) {
+  const s = clean(title);
+  if (!/^π/u.test(s)) return null;
+  const parts = s.split(/\s[-·]\s/u);
+  return parts.length >= 3 ? parts.slice(1, -1).join(" - ").trim() || null : null;
 }
 
 function leadPanes(all) {
@@ -50,7 +62,7 @@ function title(tab, l, spaceName) {
   const prog = l?.program?.name;
   const live = tidy(l?.title, spaceName);
   const telling = live && live !== prog && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@") && live.toLowerCase() !== l?.program?.key;
-  return (tab.name === prog || !tab.named) && telling ? live : tab.name;
+  return telling && l?.program?.agent ? live : tab.named ? tab.name : telling ? live : tab.name;
 }
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
@@ -90,6 +102,11 @@ export default class Agents extends View {
     this.pendingPins = JSON.parse(localStorage.getItem("pins") ?? "[]");
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
+    // Tab names this mod set, by tab id, so a name someone typed is left alone.
+    this.autonamed = Object.fromEntries(
+      Object.entries(JSON.parse(localStorage.getItem("autonamed") ?? "{}")).filter(([, v]) => v && typeof v === "object" && typeof v.set === "string"),
+    );
+    this.renaming = new Map();
     cx.timer.every(30000, (cx) => cx.notify());
   }
 
@@ -108,6 +125,50 @@ export default class Agents extends View {
     const listed = new Set(list.map((a) => a.address));
     for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     localStorage.setItem("changed", JSON.stringify(this.changed));
+  }
+
+  // Names each tab after the pi session its lead pane runs, so Herdr's own
+  // toasts ("Pi finished", "<space> / <tab>") and anything else that reads tab
+  // names say the session instead of a tab number. The session wins over a name
+  // someone typed, as it does in every list here; that name comes back when pi
+  // drops its session or leaves the tab.
+  nameTabs(leads, now) {
+    let dirty = false;
+    const live = new Set();
+    const set = (tab, name) => {
+      // One rename in flight per tab, retried after a while if core never echoed it.
+      const pending = this.renaming.get(tab.id);
+      if (pending && pending.name === name && now - pending.at < 10000) return;
+      this.renaming.set(tab.id, { name, at: now });
+      run("tab.rename", { id: tab.id, name });
+    };
+    for (const s of spaces()) {
+      for (const tab of s.tabs) {
+        live.add(tab.id);
+        const lead = leads.get(tab.id);
+        const session = lead?.program?.agent ? piSession(lead.title) : null;
+        const have = tab.named ? tab.name : "";
+        const mine = this.autonamed[tab.id];
+        if (session) {
+          if (have === session) {
+            if (mine && mine.set !== session) { mine.set = session; dirty = true; }
+            continue;
+          }
+          // Remember the name this mod displaces, once: later names are its own.
+          if (!mine) { this.autonamed[tab.id] = { set: session, prev: have }; dirty = true; }
+          else if (mine.set !== session) { mine.set = session; dirty = true; }
+          set(tab, session);
+        } else if (mine) {
+          // No session any more: give back what was there, unless someone renamed it since.
+          if (have === mine.set) set(tab, mine.prev);
+          delete this.autonamed[tab.id];
+          dirty = true;
+        }
+      }
+    }
+    for (const id of Object.keys(this.autonamed)) if (!live.has(id)) { delete this.autonamed[id]; dirty = true; }
+    for (const id of this.renaming.keys()) if (!live.has(id)) this.renaming.delete(id);
+    if (dirty) localStorage.setItem("autonamed", JSON.stringify(this.autonamed));
   }
 
   // Keep offline pins until their terminal returns, and keep each pending until
@@ -288,6 +349,7 @@ export default class Agents extends View {
     // otherwise read the same.
     // Read the pane snapshot once: every host read copies the whole list into JS.
     const leads = leadPanes(panes());
+    this.nameTabs(leads, now);
     const tabLabels = new Map(spaces().flatMap(s => s.tabs.map(tab => [tab.id, title(tab, leads.get(tab.id), s.name)])));
     const labels = new Map(list.map(a => [a.address, tabLabels.get(a.tab) ?? (tidy(a.title, a.space_name) || a.program?.name || "")]));
     const label = (a) => labels.get(a.address);

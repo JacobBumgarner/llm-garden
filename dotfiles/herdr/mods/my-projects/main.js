@@ -58,16 +58,22 @@ function duration(ms) {
 // A tab's label: its name, else the agent's own title when telling, else the program.
 // pi titles read "π - <session> - <folder>": the session alone is the news.
 function tidy(title, spaceName) {
-  let s = clean(title);
-  s = s.replace(/^π\s*[-·]\s*/u, "");
-  if (spaceName) s = s.replace(new RegExp(`\\s[-·]\\s${spaceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "");
-  return s.trim();
+  const s = clean(title);
+  // "π - <session> - <folder>": keep the session. Older pi: "π - <session>".
+  if (/^π/u.test(s)) {
+    const parts = s.split(/\s[-·]\s/u);
+    return (parts.length >= 3 ? parts.slice(1, -1) : parts.slice(1)).join(" - ").trim();
+  }
+  if (spaceName) return s.replace(new RegExp(`\\s[-·]\\s${spaceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "").trim();
+  return s;
 }
+// An agent's own title (pi's session name) beats the tab's name; the tab name is the fallback.
 function tabLabel(tab, lead, spaceName) {
-  if (tab.named) return tab.name;
   const prog = lead?.program?.name;
   const live = tidy(lead?.title, spaceName);
   const telling = live && live !== prog && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@") && live.toLowerCase() !== lead?.program?.key && !/^t\d+$/.test(live);
+  if (telling && lead?.program?.agent) return live;
+  if (tab.named) return tab.name;
   if (telling) return live;
   // A plain shell: where it is.
   if (lead?.program?.shell && lead?.cwd) return base(lead.cwd) || "~";
