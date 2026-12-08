@@ -485,8 +485,8 @@ export default class Spaces extends View {
       .items_center()
       .rounded(7)
       .text_size(12.5)
-      .when(on, (el) => el.bg(t.raised))
-      .hover((s) => s.bg(t.hover))
+      .when(on, (el) => el.bg(t.selected))
+      .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => {
         if (!w.active) run("space.select", { id: w.id });
         run("tab.select", { id: tab.id });
@@ -496,11 +496,13 @@ export default class Spaces extends View {
       .when(!pic, (el) => el.child(div().w(13).flex_none()))
       .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(tabLabel(tab, lead, w.name)))
       .when(Boolean(since) && !idle, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(since)))
-      .child(this.tabStatus(t, tab.status));
+      .child(h_flex().w(16).flex_none().items_center().justify_center().child(this.tabStatus(t, tab.status)));
   }
 
   row({ w, i, g, tree }, t, foldable = false, folded = false) {
-    const on = w.active;
+    // A repo that lists its tabs leaves the highlight to the active tab row.
+    const on = w.active && !(foldable && !folded);
+    const hovered = this.hoveredSpace === w.id;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
@@ -515,6 +517,11 @@ export default class Spaces extends View {
       .rounded(8)
       .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+      .on_hover((h, cx) => {
+        if (h) this.hoveredSpace = w.id;
+        else if (this.hoveredSpace === w.id) this.hoveredSpace = null;
+        cx.notify();
+      })
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(
         div().absolute().left(0).right(0).h(2).bg(t.accent)
@@ -553,17 +560,20 @@ export default class Spaces extends View {
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
           .child(div().flex_shrink(0).max_w(150).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
-          .when(foldable, (el) => el.child(div()
+          // The right column lines up with the tab rows' status glyphs: a fold control on
+          // hover; folded, the tab count in the most urgent color.
+          .when(foldable, (el) => el.child(h_flex()
             .id(`fold-${w.id}`)
-            .flex_none()
+            .w(16)
             .h(18)
-            .px(3)
-            .gap(3)
-            .flex()
+            .flex_none()
             .items_center()
+            .justify_center()
             .rounded(4)
-            .text_size(11)
+            .text_size(10.5)
+            .font_medium()
             .text_color(folded ? (w.status && w.status !== "idle" ? t[w.status] : t.dim) : t.dim)
+            .cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground))
             .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
             .on_mouse_up("left", (_e, cx) => {
@@ -573,8 +583,9 @@ export default class Spaces extends View {
               this.pressed = null;
               cx.notify();
             })
-            .when(folded, (el) => el.child(String((w.tabs ?? []).length)))
-            .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()))),
+            .when(folded, (el) => el.child(String(this.shownTabs(w).length)))
+            .when(!folded && hovered, (el) => el.child(svg("mods/workspace-chrome/chevron-down.svg").size(11).flex_none()))))
+          .when(!foldable, (el) => el.child(div().w(16).flex_none())),
       );
   }
 
