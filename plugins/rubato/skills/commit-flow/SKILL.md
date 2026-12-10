@@ -16,15 +16,16 @@ git work. The user pushes and merges on their own, with whatever tools they
 like. How the user reads the series is not this skill's business.
 
 The script sits at `scripts/semantic_commits.py` beside this file. A delegate
-loads a brief and not this skill, so whoever sends the organizer puts the
-script's absolute path in the task. It is stdlib-only Python and runs as
+loads its agent file and not this skill, so whoever sends the organizer puts
+the script's absolute path in the task. It is stdlib-only Python and runs as
 `python3 <abs path>/semantic_commits.py`.
 
 ## Organize
 
 Starts when an orchestrate stage group ends, or when the user runs
 `/commit-flow organize` on any branch of agent commits, with or without a
-plan. The agent in the room spawns the delegates through the subagent tool.
+plan. The agent in the room spawns the delegates through the host's subagent
+tool: the Agent tool in Claude Code, `subagent` in pi.
 Inside an orchestrate build that is the orchestrator. Otherwise it is the
 session where the user ran the command. The user never runs the organizer
 directly. The base is the plan file's `base:` entry for the group, or the one
@@ -35,18 +36,21 @@ the user gives, or `main` when neither is named.
    files. With none, the organizer builds with `lint: skipped`.
 2. Run `python3 <script> --repo . list --base <base>` and read the unit
    count.
-3. Size guard. Above about 300 units, call `ask` with the count and three
-   choices: organize in two passes (coarse ideas from the stage log, then
-   hunks within each), split the branch first, or go ahead in one pass. Below
-   that, go on.
-4. Send the organizer: a delegate with brief `orchestration/organizer`. The
+3. Size guard. Above about 300 units, ask through the question tool with the
+   count and three choices: organize in two passes (coarse ideas from the
+   stage log, then hunks within each), split the branch first, or go ahead in
+   one pass. Below that, go on.
+4. Send the organizer: a delegate with agent `rubato:organizer`. The
    task is the inputs, one per line: repo path, base ref, the script's
    absolute path, the lint command if any, the plan file path if any, the PR
    body output path, and an optional `regroup: ...` or `fold`.
-5. Send the series reviewer: a delegate on another model with brief
-   `orchestration/series-reviewer`. The task is the repo path, the base ref,
+5. Send the series reviewer: a delegate on another model with agent
+   `rubato:series-reviewer`. The task is the repo path, the base ref,
    and the plan file path if any.
-6. Send its report to the organizer. It fixes what the report names, runs
+6. Send its report to the same organizer as a follow-up, or to a fresh one
+   with the report as an extra input line when the host cannot continue a
+   finished delegate. Either way the report follows a line `Series review:`.
+   It fixes what the report names, runs
    `list` again, and rebuilds. No `--force`: the guard ref equals the tip. One
    round. What the second build still gets wrong reaches the user in the
    series.
@@ -76,7 +80,7 @@ needed the reason, or `declined` with the reason.
 the commit it belongs to. Inside an orchestrate build the orchestrator adds a
 fix stage and builds it through the implementer and reviewer. Outside one,
 the agent in the room makes the change and commits it under the Commits form
-in the `orchestration/implementer` brief. Once every fix is committed, send
+in `../../agents/implementer.md` from this file. Once every fix is committed, send
 the organizer with the task `fold`. It folds each fix into its commit, drops a
 commit a fix fully reverted, and writes the PR body again. The series ends as
 `[c1]..[cN]` with no gaps and no fix commits. Then say ready again.
@@ -86,6 +90,6 @@ with that instruction and `--force`, then say ready again.
 
 ## Prose
 
-The organizer and series-reviewer briefs carry the Prose rules of the
+The organizer and series-reviewer agent files carry the Prose rules of the
 `orchestrate` skill. Anything this skill writes for the user follows the same
 rules.

@@ -3,8 +3,8 @@
 A worktree is for parallel work only: a second plan, or independent stages of
 one plan, building at the same time. One plan building alone uses the repo's
 own checkout. A worktree costs a second environment, a second set of ignored
-files, and `--active` style flags on every command, and `pi` sessions are keyed
-to the directory they start in, so a worktree is a separate pi context.
+files, and `--active` style flags on every command. Agent sessions are keyed to
+the directory they start in, so a worktree is a separate session context.
 
 ## Setup
 

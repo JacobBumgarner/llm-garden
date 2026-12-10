@@ -41,6 +41,11 @@ Plans live outside the repo, at `~/dev/plans/{repo}/`, where `{repo}` is the
 directory name of the checkout, such as `lrl-xai-delphi`. Nothing under the
 plan dir is ever committed anywhere. The repo's git never sees it.
 
+In Claude Code the plan dir sits outside the working directory, so writes
+there need `~/dev/plans` in `permissions.additionalDirectories` in
+`~/.claude/settings.json`. If a write there is refused, tell the user and
+name that setting.
+
 ```
 ~/dev/plans/{repo}/
   00-active/
@@ -243,8 +248,9 @@ this template with its own Problem, written from the hub's Problem and the
 spoke's line. Its plan name, and so its branch and worktree name, is the
 full `{hub-name}-{nn}-{spoke-name}`. A spoke that changes code in another
 repo still lives in the hub's dir. Its `repo:` line names the checkout it
-builds in, and that checkout is the `cwd` of its delegates, the home of its
-branch, and the repo whose `AGENTS.md`, gates, and `scripts/verify/` apply.
+builds in, and that checkout is the `Repo:` line of its delegates, the home
+of its branch, and the repo whose `AGENTS.md`, gates, and `scripts/verify/`
+apply.
 Each spoke runs this skill on its own: its own Q&A, design review, build,
 branch, and review. A spoke's Problem names its hub in its first line. The
 hub is created at Checkpoint 1 when the split is agreed, with the spoke list
@@ -269,8 +275,8 @@ another spoke must honor is copied up to the hub's Decisions at that moment.
 
 The user says what they want. Name the plan in kebab-case after the thing the
 user named, `stash-list` for "a /stash list command". Before the first
-question, quick recon on a free model with brief `orchestration/recon` reads
-the repo so the questions are grounded. Its task is the questions and an
+question, quick recon on the light tier with agent `rubato:recon` reads the
+repo so the questions are grounded. Its task is the questions and an
 output path under scratch.
 
 The goal of Q&A is a deep, shared understanding before anything is designed: the
@@ -297,7 +303,8 @@ repo has none of the gates named under Build, ask in the same round whether
 stage 1 adds them or this plan skips them.
 
 On just do it, there is no plan file. Do the work in this session, commit
-under the Commits form in the `orchestration/implementer` brief, and offer
+under the Commits form in `../../agents/implementer.md` from this file, and
+offer
 `commit-flow organize` when done.
 
 On plan, create the branch `{plan-name}` under the repo's prefix convention if
@@ -322,8 +329,8 @@ Background. Write the plan file in this order.
    written.
 2. **Stages.** The orchestrator writes the stage blocks, then the index above
    them.
-3. **Critics.** Two delegates on a different model, sent together with brief
-   `orchestration/critic`, one told the design half and one the placement
+3. **Critics.** Two delegates on a different model, sent together with agent
+   `rubato:critic`, one told the design half and one the placement
    half. Each writes to its own file under scratch. Copy their questions into
    the Review record under Delegates, then answer every one or change the plan
    and say what moved. A question only the user can answer is held for the
@@ -363,12 +370,13 @@ says approved. Say that the fresh-reader check runs next in background and that
 the user is called back only if it raises a question needing them.
 
 **Fresh-reader check.** Background, after the user says approved. A delegate on
-another model gets brief `orchestration/fresh-reader` and the plan file path,
-nothing else. The brief defines what it reports and what counts as a guess. The
+another model gets agent `rubato:fresh-reader`, the repo, and the plan file
+path, nothing else. The agent file defines what it reports and what counts as
+a guess. The
 orchestrator sorts the findings: a guess becomes a stated fact in Details,
 a contradiction with the code is corrected, and anything that would need the
 user is recorded `(open)` in the Review record and asked at the start of the
-next session. Then one more pass on a third model with the same brief. Two
+next session. Then one more pass on a third model with the same agent. Two
 passes is the cap. What a second pass still reports is fixed and the check
 ends. Each pass adds to Details only what closes a guess. A line that tells
 the implementer how to type something they could not get wrong does not
@@ -389,12 +397,12 @@ is next needed at the demo.
 Background. Three steps per stage, in dependency order, independent stages in
 parallel in their own worktrees.
 
-1. **Implement.** A delegate gets brief `orchestration/implementer`, the plan
-   file path, and the stage number. It builds, passes Verify and the gates, and
+1. **Implement.** A delegate gets agent `rubato:implementer`, the repo, the
+   plan file path, and the stage number. It builds, passes Verify and the gates, and
    commits the stage once.
-2. **Review.** A delegate on another model gets brief `orchestration/reviewer`,
-   the plan file path, the stage number, and the commit. It edits to the cleanup
-   bar in its brief, folds its fixups into the stage commit, and rewrites the
+2. **Review.** A delegate on another model gets agent `rubato:reviewer`, the
+   repo, the plan file path, the stage number, and the commit. It edits to the
+   cleanup bar in its agent file, folds its fixups into the stage commit, and rewrites the
    message under the Commits form. It returns what it changed and anything it
    left because it would change a Decision.
 3. **Record.** The orchestrator sets Status, writes the Outcome per the spec,
@@ -410,10 +418,14 @@ stages that depend on it until the user reports back.
 **Blocking questions.** A question is blocking when a stage cannot reach its
 Verify without the answer and nothing in the plan file or the repo's conventions
 supplies it. A choice between equivalents is not blocking: pick one and record a
-Decision. A delegate that hits one pauses and returns the question. The
-orchestrator records it `(open)` in the Review record, marks the stage
-`blocked`, and asks it through the question tool the moment the user is next
-in the room. Stages that do not depend on it proceed. Never resolve a blocking
+Decision. A delegate that hits one stops and returns a reply whose first line
+reads `BLOCKED:` and the question. In pi it may instead pause on `ask`, and the
+result reads `status: paused`. The orchestrator records it `(open)` in the
+Review record, marks the stage `blocked`, and asks it through the question
+tool the moment the user is next in the room. Once it is answered, continue
+the same delegate with the answer where the host allows it, or start a fresh
+one with the answer as an extra input line. Stages that do not depend on it
+proceed. Never resolve a blocking
 question by guessing. Non-blocking questions are batched for the same session.
 
 **Gates.** A stage is not done until Verify passes and the repo's lint,
@@ -424,8 +436,8 @@ the Outcome.
 
 **Commits.** Each stage ends in one commit on the plan's branch, titled
 `[sN] area: what it does`. The full Commits form, title and two-part body,
-lives in the `orchestration/implementer`, `orchestration/reviewer`, and
-`orchestration/organizer` briefs, and those three copies must match. The
+lives in the `implementer`, `reviewer`, and `organizer` agent files under this
+plugin's `agents/`, and those three copies must match. The
 orchestrator never writes a commit itself. Within a stage, before Record, the
 reviewer folds its fixups into the stage commit, so each stage is one commit.
 After Record, no commit is touched. The stage commits are the agent's record.
@@ -464,8 +476,8 @@ user reports it done.
 
 First, in background. Rewrite Overview from the built code and the current
 Details. Then a second fresh-reader check: a delegate on another model gets
-brief `orchestration/fresh-reader`, the plan file path, and the word that the
-code is built. It names every line where the file no longer describes what got
+agent `rubato:fresh-reader`, the repo, the plan file path, and the word that
+the code is built. It names every line where the file no longer describes what got
 built. Fix each in place. Then an editor pass on Overview, Decisions, and
 Details.
 
@@ -499,39 +511,46 @@ when a session is done, and say when they are next needed.
 
 ### Delegation and evidence
 
-Three tiers of model. **Free** for lookups, retrieval, reading the repo,
-summarizing, and any check with a mechanical answer, used without limit.
-**Mid** for recon with judgment, critique, mechanical stages, and
-design-bearing implementation. **Heavy** for reviewing work a lower tier
-produced and for critique where the design is in doubt. A review always runs
-on a different model than the work it reviews. The subagent tool lists what
-is available. Today's mapping, the one line to edit when the roster changes:
-free is `glm` and `qwen`, mid is `sonnet-5-5` with `haiku-5-5` for the
-mechanical end, heavy is `opus-5-5`.
+Three tiers of model, named by the aliases both hosts accept. **Light**,
+`haiku`, for lookups, retrieval, reading the repo, summarizing, and any check
+with a mechanical answer, used without limit. **Mid**, `sonnet`, for recon
+with judgment, critique, mechanical stages, and design-bearing
+implementation. **Heavy**, `opus`, for reviewing work a lower tier produced
+and for critique where the design is in doubt. A review always runs on a
+different model than the work it reviews, and a critic or fresh reader on a
+different model than yours. Each agent file names its default tier in its
+`model:` line. Pass `model` on a launch only where this skill asks for another
+model, or where the default is the model you run on. In pi, `model` also takes
+a pi model pattern, such as `glm` for a free model.
 
 Each delegate is a fresh session that cannot read this skill. Its standing
-instructions are a brief, one per job, which the subagent tool appends to the
-delegate's system prompt when the `brief` field names it. The briefs for this
-skill are `orchestration/recon`, `orchestration/critic`,
-`orchestration/fresh-reader`, `orchestration/implementer`,
-`orchestration/reviewer`, `orchestration/editor`, `orchestration/organizer`,
-and `orchestration/series-reviewer`. The tool lists them. The task is then
-only the inputs, one per line, every path absolute. Every delegate runs with
-`cwd` set to the repo checkout it works in, the main checkout or the
-worktree, or for a spoke with a `repo:` line that checkout, because the plan file is outside the repo and the briefs say "the
-repo" meaning the working directory. Repo facts such as how to run tests,
-which runner to use, and code style are not inputs: every brief says to read
-the repo's `AGENTS.md`, so they live there.
+instructions are its agent file, one per job, in this plugin's `agents/`
+directory: `rubato:recon`, `rubato:critic`, `rubato:fresh-reader`,
+`rubato:implementer`, `rubato:reviewer`, `rubato:editor`,
+`rubato:organizer`, and `rubato:series-reviewer`. Launch one through the
+host's subagent tool with the agent, the task, and a model when one is
+needed. In Claude Code that is the Agent tool with `subagent_type`, `prompt`,
+and `model`. In pi it is `subagent` `start` with `agent`, `task`, and
+`model`.
+
+The task is only the inputs, one per line, every path absolute. Its first
+line is `Repo:` and the checkout the delegate works in: the main checkout,
+the worktree, or for a spoke with a `repo:` line, that checkout. The plan
+file is outside the repo, so the agent files take "the repo" to mean that
+line. In pi, also set `cwd` to the same path. Repo facts such as how to run
+tests, which runner to use, and code style are not inputs: every agent file
+says to read the repo's `AGENTS.md`, or `CLAUDE.md` when it has none, so they
+live there.
 
 ```
-brief: orchestration/critic
-cwd: /Users/me/dev/my-repo
+agent: rubato:critic
 task: |
+  Repo: /Users/me/dev/my-repo
   Plan file: /Users/me/dev/plans/my-repo/00-active/stash-list/stash-list.md
   Half: design
 ```
 
-Never paraphrase a brief into the task, and do not add lists of files to
+Never paraphrase an agent file into the task, and do not add lists of files to
 read: the plan's Files and Details name them. Delegates write to
 `scratch/` beside the plan file or to the Review record under
 Delegates. Independent delegates run concurrently, sent in one message.
@@ -550,12 +569,13 @@ prose. Every question carries a context block: what the decision is, what recon
 or the spike found, what the trade-off hinges on. The user sees none of your
 thinking, so write the block into the tool's context field. Name things in full.
 Every option names its trade-off. Recommend one and tie the reason to a
-constraint the user gave.
+constraint the user gave. Claude Code's question tool takes at most four questions
+of two to four options each, so split a larger round across calls.
 
 ### Prose
 
 These rules cover every line written for the user, including the plan file and
-commit bodies. The briefs carry their own copy.
+commit bodies. The agent files carry their own copy.
 
 - Lead with the point. Contractions are fine.
 - No em dashes or semicolons. Use a comma or a period.
@@ -575,8 +595,8 @@ Common words. Verbs stay verbs: "the hook checks types", not "the hook performs
 type checking".
 
 **Editor pass.** Before the user reads a plan file, a fresh mid-tier delegate
-edits it for reading. Its brief is `orchestration/editor`. The task you give
-it is one line: the file path and the sections. When it returns, read the
+edits it for reading. Its agent is `rubato:editor`. The task you give it is
+one line: the file path and the sections. When it returns, read the
 diff of the plan file and revert any line where a fact changed and not only
 its phrasing. Anything the delegate lists under possible fact issues, you
 resolve. The pass runs after Plan step 5 and after the Demo rewrite of
