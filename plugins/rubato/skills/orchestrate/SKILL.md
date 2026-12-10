@@ -67,6 +67,8 @@ name that setting.
     {idea}.md                      an idea not yet planned
   03-notes/
     {note}.md or {topic}/          reference material, never resumed or built from
+  04-archive/
+    {plan-name}/                   set aside unmerged, kept whole to pick up later
 ```
 
 Each plan has its own dir, named for the plan, and the dir moves as one
@@ -74,8 +76,14 @@ piece. `ls ~/dev/plans/{repo}/00-active/` is the index of work in flight. A
 merged plan gets a `completed:` line with the merge date and the final commit
 sha, then its dir moves to `01-complete/`. An abandoned plan is deleted, or
 cut down to an idea note under `02-future/` when the idea is still alive. The
-plan that replaced it says why in its Decisions. Background reading, decision
-records, and other material that is not a plan go under `03-notes/`.
+plan that replaced it says why in its Decisions. A plan the user sets aside
+unmerged but may pick up again gets an `archived: {YYYY-MM-DD} {reason}` line
+under its `step:` line, and its dir moves to `04-archive/` whole, scratch
+included. Its `step:` line keeps the phase it stopped in. An archived plan is
+never resumed in place. To resume it, move its dir back to `00-active/`,
+delete the `archived:` line, and check its `base:` against the repo before
+any stage runs. Background reading, decision records, and other material that
+is not a plan go under `03-notes/`.
 
 A hub's dir holds its spokes, one dir each, and the hub dir is the piece that
 moves. Every spoke lives there, including a spoke that changes code in
