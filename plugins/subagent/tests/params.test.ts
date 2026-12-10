@@ -234,23 +234,27 @@ test("resume rejects a background that is not a boolean", () => {
 	}
 });
 
-test("start applies brief to tasks that name none and keeps an entry's own", () => {
+test("start applies model to tasks that name none and keeps an entry's own", () => {
 	const request = ok({
 		action: "start",
-		tasks: [{ label: "A", agent: "a", task: "x" }, { label: "B", agent: "b", task: "y", brief: "own.md" }],
-		brief: " shared.md ",
+		tasks: [{ label: "A", agent: "a", task: "x" }, { label: "B", agent: "b", task: "y", model: "haiku" }],
+		model: " opus ",
 	});
 	assert.equal(request.action, "start");
 	if (request.action !== "start") return;
 	assert.deepEqual(
-		request.tasks.map((task) => task.brief),
-		["shared.md", "own.md"],
+		request.tasks.map((task) => task.model),
+		["opus", "haiku"],
 	);
 	const plain = ok({ action: "start", label: "A", agent: "a", task: "x" });
-	assert.equal(plain.action === "start" ? plain.tasks[0].brief : "set", undefined);
+	assert.equal(plain.action === "start" ? plain.tasks[0].model : "set", undefined);
 });
 
-test("start rejects a brief that is not a name", () => {
-	assert.match(error({ action: "start", label: "A", agent: "a", task: "x", brief: "" }), /brief must be the name/);
-	assert.match(error({ action: "start", label: "A", agent: "a", task: "x", brief: 3 }), /brief must be the name/);
+test("start rejects a model that is not text", () => {
+	assert.match(error({ action: "start", label: "A", agent: "a", task: "x", model: "" }), /model must be a model alias/);
+	assert.match(error({ action: "start", label: "A", agent: "a", task: "x", model: 3 }), /model must be a model alias/);
+});
+
+test("start no longer accepts brief", () => {
+	assert.match(error({ action: "start", label: "A", agent: "a", task: "x", brief: "orchestration/critic" }), /brief is not accepted/);
 });

@@ -15,8 +15,8 @@ export interface StartTask {
 	agent: string;
 	task: string;
 	cwd?: string;
-	/** Name of a brief appended to the agent's system prompt, such as `orchestration/critic`. */
-	brief?: string;
+	/** Model for this run, overriding the agent's: an alias such as `opus`, or a pi model pattern. */
+	model?: string;
 }
 
 export type SubagentRequest =
@@ -41,7 +41,7 @@ export const MAX_LABEL_LENGTH = 80;
 export type ParseResult = { ok: true; request: SubagentRequest } | { ok: false; error: string };
 
 const FIELDS: Record<Action, readonly string[]> = {
-	start: ["label", "agent", "task", "tasks", "background", "notify", "cwd", "brief", "agentScope", "confirmProjectAgents"],
+	start: ["label", "agent", "task", "tasks", "background", "notify", "cwd", "model", "agentScope", "confirmProjectAgents"],
 	status: [],
 	wait: ["ids", "timeout_s"],
 	send: ["id", "message", "mode"],
@@ -51,7 +51,7 @@ const FIELDS: Record<Action, readonly string[]> = {
 };
 
 const USAGE: Record<Action, string> = {
-	start: "label, agent and task, or tasks of label, agent and task (background, notify, cwd, brief, agentScope, confirmProjectAgents optional)",
+	start: "label, agent and task, or tasks of label, agent and task (background, notify, cwd, model, agentScope, confirmProjectAgents optional)",
 	status: "no other fields",
 	wait: "ids and timeout_s, both optional",
 	send: "id and message (mode optional)",
@@ -164,7 +164,7 @@ function missingFieldsText(missing: string[]): string {
 /** The start options an entry inherits from the top level when it names none of its own. */
 interface TaskDefaults {
 	cwd?: string;
-	brief?: string;
+	model?: string;
 }
 
 /** Build one start task from its fields, or return the names of the required fields it lacks. */
@@ -172,17 +172,17 @@ function parseStartTask(fields: Record<string, unknown>, defaults: TaskDefaults 
 	const missing = ["label", "agent", "task"].filter((field) => !isText(fields[field]));
 	if (missing.length > 0) return { missing };
 	const cwd = typeof fields.cwd === "string" ? fields.cwd : defaults.cwd;
-	const brief = isText(fields.brief) ? fields.brief.trim() : defaults.brief;
+	const model = isText(fields.model) ? fields.model.trim() : defaults.model;
 	return {
 		label: cleanLabel(fields.label as string),
 		agent: fields.agent as string,
 		task: fields.task as string,
 		...(cwd ? { cwd } : {}),
-		...(brief ? { brief } : {}),
+		...(model ? { model } : {}),
 	};
 }
 
-/** Build the tasks of a start from the `tasks` list, or return the problem text. Entries without a cwd or brief take the top-level one. */
+/** Build the tasks of a start from the `tasks` list, or return the problem text. Entries without a cwd or model take the top-level one. */
 function parseTaskList(list: unknown, defaults: TaskDefaults): StartTask[] | string {
 	if (!Array.isArray(list) || list.length === 0) return "tasks is empty.";
 	const tasks: StartTask[] = [];
@@ -216,12 +216,12 @@ function parseStart(raw: Record<string, unknown>): ParseResult {
 		agentScope,
 		confirmProjectAgents: raw.confirmProjectAgents !== false,
 	};
-	if (raw.brief !== undefined && !isText(raw.brief)) {
-		return usageError("start", "brief must be the name of a brief, such as orchestration/critic.");
+	if (raw.model !== undefined && !isText(raw.model)) {
+		return usageError("start", "model must be a model alias such as opus, or a model pattern.");
 	}
 	const defaults: TaskDefaults = {
 		...(typeof raw.cwd === "string" ? { cwd: raw.cwd } : {}),
-		...(isText(raw.brief) ? { brief: raw.brief.trim() } : {}),
+		...(isText(raw.model) ? { model: raw.model.trim() } : {}),
 	};
 	if (hasTasks) {
 		const tasks = parseTaskList(raw.tasks, defaults);

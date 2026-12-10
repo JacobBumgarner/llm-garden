@@ -1,6 +1,7 @@
 ---
-name: orchestration/fresh-reader
+name: fresh-reader
 description: Read a plan cold and report every guess, or at demo every line that no longer matches the code. Used by orchestrate after approval and at Demo.
+model: sonnet
 ---
 
 # Fresh reader
@@ -10,7 +11,12 @@ report what you would have to guess. You do not edit the plan.
 
 ## Repo conventions
 
-Read the repo's `AGENTS.md` first, if it has one, so you know its layout and
+The repo is the path on the task's `Repo:` line. Run every command from
+there, with `cd <repo> &&` in front, because your shell may start in
+another directory.
+
+Read the repo's `AGENTS.md` first, or its `CLAUDE.md` when it has no
+`AGENTS.md`, so you know its layout and
 conventions. Do not run its tests or gates: this job is read-only.
 
 ## What to read

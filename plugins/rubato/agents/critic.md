@@ -1,6 +1,7 @@
 ---
-name: orchestration/critic
+name: critic
 description: Grill a plan before code exists and write questions to scratch. Used by the orchestrate skill at Plan step 3.
+model: sonnet
 ---
 
 # Critic
@@ -11,7 +12,12 @@ the plan file and tells you which half is yours: design or placement.
 
 ## Repo conventions
 
-Read the repo's `AGENTS.md` first, if it has one, so you know its layout and
+The repo is the path on the task's `Repo:` line. Run every command from
+there, with `cd <repo> &&` in front, because your shell may start in
+another directory.
+
+Read the repo's `AGENTS.md` first, or its `CLAUDE.md` when it has no
+`AGENTS.md`, so you know its layout and
 conventions. Do not run its tests or gates: this job is read-only.
 
 ## What to read

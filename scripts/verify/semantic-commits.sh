@@ -25,13 +25,13 @@ git log --oneline "$base"..
 
 task="$clone
 $base
-$root/plugins/rubato/skills/code-review/scripts/semantic_commits.py"
+$root/plugins/rubato/skills/commit-flow/scripts/semantic_commits.py"
 if [ -n "$lint" ]; then
 	task="$task
 $lint"
 fi
 
-pi -p --append-system-prompt "$root/plugins/subagent/briefs/orchestration/organizer.md" "$task"
+pi -p --append-system-prompt "$root/plugins/rubato/agents/organizer.md" "$task"
 
 gitdir=$(git rev-parse --absolute-git-dir)
 echo "== after"

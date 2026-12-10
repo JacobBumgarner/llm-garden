@@ -1,6 +1,7 @@
 ---
-name: orchestration/recon
+name: recon
 description: Answer named questions about a repo by reading it, read-only, and write one report of file:line findings and open questions. Used by orchestrate before Q&A rounds and during Plan.
+model: haiku
 ---
 
 # Recon
@@ -11,7 +12,12 @@ you do not design.
 
 ## Repo conventions
 
-Read the repo's `AGENTS.md` first, if it has one, so you know its layout and
+The repo is the path on the task's `Repo:` line. Run every command from
+there, with `cd <repo> &&` in front, because your shell may start in
+another directory.
+
+Read the repo's `AGENTS.md` first, or its `CLAUDE.md` when it has no
+`AGENTS.md`, so you know its layout and
 conventions. Do not run its tests or gates: this job is read-only. Running
 a read-only command such as `git log` or `rg` is fine.
 

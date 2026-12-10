@@ -10,7 +10,6 @@
  */
 
 import * as fs from "node:fs";
-import * as path from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
 import type { JsonAgentSessionEvent } from "@earendil-works/pi-coding-agent";
@@ -44,8 +43,8 @@ export interface RunSpec {
 	agent: AgentConfig;
 	task: string;
 	cwd?: string;
-	/** Path of the brief appended to the system prompt. The tool passes it absolute, from the brief's name. */
-	brief?: string;
+	/** Model for this run as `provider/id`, overriding the agent's. */
+	model?: string;
 	agentScope: AgentScope;
 	background?: boolean;
 	notify?: "wake" | "quiet";
@@ -72,31 +71,14 @@ export type ChildArgsResolver = (request: {
 	agent: AgentConfig;
 	sessionId: string;
 	label: string;
-	/** Absolute path of the brief to append to the system prompt. */
-	brief?: string;
+	/** Model for this run as `provider/id`, overriding the agent's. */
+	model?: string;
 	dispatch?: DispatchDefaults;
 }) => Promise<ChildLaunch>;
 
-/** Resolve a brief path against the run's cwd and confirm it is a readable file. Throws with the resolved path otherwise. */
-export function resolveBrief(brief: string, cwd: string): string {
-	const resolved = path.resolve(cwd, brief);
-	let stat: fs.Stats;
-	try {
-		stat = fs.statSync(resolved);
-	} catch {
-		throw new Error(`Brief not found: ${resolved}`);
-	}
-	if (!stat.isFile()) throw new Error(`Brief is not a file: ${resolved}`);
-	return resolved;
-}
-
-/** Read a brief for the system prompt. Throws with the path when it cannot be read. */
-function readBrief(brief: string): string {
-	try {
-		return fs.readFileSync(brief, "utf-8").trim();
-	} catch (err) {
-		throw new Error(`Could not read brief ${brief}: ${errorText(err)}`);
-	}
+/** Pick a run's model: the run's override, then the agent's, then the orchestrator's. */
+export function runModel(override: string | undefined, agent: AgentConfig, dispatch?: DispatchDefaults): string | undefined {
+	return override ?? agent.model ?? dispatch?.model;
 }
 
 export type ClientFactory = (options: { args: string[]; cwd: string }) => RunClient;
@@ -120,7 +102,8 @@ interface Entry {
 	run: Run;
 	agent: AgentConfig;
 	agentScope: AgentScope;
-	brief?: string;
+	/** The run's model override, kept so a respawned child runs the same model. */
+	model?: string;
 	dispatch?: DispatchDefaults;
 	/** The prompt a queued run sends once it launches. */
 	pendingPrompt?: string;
@@ -144,19 +127,18 @@ interface PendingWait {
 	onAbort?: () => void;
 }
 
-/** Build child flags from an agent definition: model, thinking, tools, and a system prompt file holding the agent body, the brief when one is set, and the subagent protocol. */
+/** Build child flags from an agent definition: model, thinking, tools, and a system prompt file holding the agent body and the subagent protocol. */
 export function createChildArgs(sessionDir: string): ChildArgsResolver {
-	return async ({ agent, sessionId, label, brief, dispatch }) => {
-		const model = agent.model ?? dispatch?.model;
-		const briefText = brief ? readBrief(brief) : "";
-		const systemPrompt = [agent.systemPrompt.trim(), briefText, SUBAGENT_PROTOCOL].filter(Boolean).join("\n\n");
+	return async ({ agent, sessionId, label, model: override, dispatch }) => {
+		const model = runModel(override, agent, dispatch);
+		const systemPrompt = [agent.systemPrompt.trim(), SUBAGENT_PROTOCOL].filter(Boolean).join("\n\n");
 		const tmp = await writePromptToTempFile(agent.name, systemPrompt);
 		const args = buildChildArgs({
 			sessionDir,
 			sessionId,
 			label,
 			model,
-			thinkingLevel: agent.model ? undefined : dispatch?.thinkingLevel,
+			thinkingLevel: override || agent.model ? undefined : dispatch?.thinkingLevel,
 			tools: agent.tools,
 			systemPromptFile: tmp.filePath,
 		});
@@ -246,8 +228,7 @@ export class RunRegistry {
 		this.assertOpen();
 		const id = newSessionId();
 		const prompt = `Task: ${spec.task}`;
-		const brief = spec.brief ? resolveBrief(spec.brief, spec.cwd ?? this.defaultCwd) : undefined;
-		const entry = this.createEntry(id, { ...spec, brief });
+		const entry = this.createEntry(id, spec);
 		const runNow = this.runningCount() < MAX_RUNNING;
 		const hasSlot = runNow ? this.makeLiveSlot() : this.canQueueLaunch();
 		if (!hasSlot) throw new Error(this.liveCapMessage());
@@ -260,7 +241,7 @@ export class RunRegistry {
 				agent: spec.agent.name,
 				task: spec.task,
 				cwd: spec.cwd,
-				brief,
+				model: spec.model,
 				agentScope: spec.agentScope,
 			});
 		} catch (err) {
@@ -512,7 +493,7 @@ export class RunRegistry {
 				agentSource: spec.agent.source,
 				task: spec.task,
 				cwd: spec.cwd,
-				model: spec.agent.model ?? spec.dispatch?.model,
+				model: runModel(spec.model, spec.agent, spec.dispatch),
 				callId: spec.callId,
 				state: "queued",
 				background: spec.background ?? false,
@@ -529,7 +510,7 @@ export class RunRegistry {
 			},
 			agent: spec.agent,
 			agentScope: spec.agentScope,
-			brief: spec.brief,
+			model: spec.model,
 			dispatch: spec.dispatch,
 			reserved: false,
 			autoRestarts: 0,
@@ -548,7 +529,7 @@ export class RunRegistry {
 			agent,
 			task: meta.task,
 			cwd: meta.cwd,
-			brief: meta.brief,
+			model: meta.model,
 			agentScope: meta.agentScope,
 		});
 		const questions: AskQuestion[] | undefined = meta.questions?.length ? meta.questions : undefined;
@@ -759,7 +740,7 @@ export class RunRegistry {
 			agent: entry.agent,
 			sessionId: run.id,
 			label: run.label,
-			brief: entry.brief,
+			model: entry.model,
 			dispatch: entry.dispatch,
 		});
 		if (this.closed || !entry.reserved) {

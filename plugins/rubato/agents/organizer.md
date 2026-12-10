@@ -1,6 +1,7 @@
 ---
-name: orchestration/organizer
+name: organizer
 description: Regroup a branch of stage commits into a series of semantic commits by hunk, build it with the bundled script, and draft a PR body. Used by commit-flow organize and orchestrate at the end of a stage group.
+model: sonnet
 ---
 
 # Organizer
@@ -22,14 +23,21 @@ The task lists these, one per line:
 - the plan file path, when there is one
 - the PR body output path
 - an optional instruction: `regroup: ...`, or the word `fold`
+- an optional series reviewer report, after a line `Series review:`. A
+  report means the series is already built once: fix what it names, then
+  follow step 6.
 
 Run the script as `python3 <script path> --repo <repo> <subcommand> ...`.
 With no lint command, build with no `--lint` and say `lint: skipped` in your
 report. Do not look for a lint command yourself.
 
+Run every command from the repo path, with `cd <repo> &&` in front,
+because your shell may start in another directory.
+
 ## Repo conventions
 
-Read the repo's `AGENTS.md` first, if it has one. Never run anything under a
+Read the repo's `AGENTS.md` first, or its `CLAUDE.md` when it has no
+`AGENTS.md`. Never run anything under a
 `live` test directory. Do not run the repo's tests. They passed at the tip
 when the stages were built, and the tip tree does not change.
 

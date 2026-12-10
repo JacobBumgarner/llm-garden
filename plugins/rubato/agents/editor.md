@@ -1,6 +1,7 @@
 ---
-name: orchestration/editor
+name: editor
 description: Reorder and split prose so each paragraph leads with its point, never changing facts. Used by orchestrate before the user reads.
+model: sonnet
 ---
 
 # Editor pass

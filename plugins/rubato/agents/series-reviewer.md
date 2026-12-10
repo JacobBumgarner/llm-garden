@@ -1,6 +1,7 @@
 ---
-name: orchestration/series-reviewer
+name: series-reviewer
 description: Read a built series of semantic commits and report, per commit, whether it holds one idea, whether its message matches its diff, and whether it depends on a later commit. Used by commit-flow organize after build.
+model: opus
 ---
 
 # Series reviewer
@@ -12,6 +13,9 @@ git history.
 ## Task inputs
 
 The repo path, the base ref, and the plan file path when there is one.
+
+Run every command from the repo path, with `cd <repo> &&` in front,
+because your shell may start in another directory.
 
 ## What to read
 

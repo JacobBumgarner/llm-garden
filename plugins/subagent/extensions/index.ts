@@ -56,7 +56,6 @@ import { Box, Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
 import { createActivityFeed } from "./activity.ts";
 import { type AgentConfig, type AgentScope, describeAgents, discoverAgents } from "./agents.ts";
-import { type BriefConfig, describeBriefs, discoverBriefs } from "./briefs.ts";
 import { type BlockedCalls, createBlockedCalls, type DetachReason, shouldDetachOnInput } from "./blocked.ts";
 import { createCourier, RESULT_MESSAGE_TYPE, stripNoticeHeader, type ResultMessageDetails } from "./courier.ts";
 import {
@@ -78,6 +77,7 @@ import {
 	snapshotRun,
 } from "./format.ts";
 import { type Action, parseParams, type StartTask, type SubagentRequest } from "./params.ts";
+import { MODEL_ALIASES, resolveModel } from "./models.ts";
 import { getFinalOutput } from "./pause.ts";
 import { type DispatchDefaults, errorText, isActive, isFinished, type Run, RunRegistry } from "./registry.ts";
 import { resolveSessionDir, sweepOldSessions } from "./session.ts";
@@ -93,7 +93,7 @@ const SESSION_DIR = resolveSessionDir(getAgentDir());
 type View = "results" | "started" | "detached" | "status" | "send" | "stop" | "restart" | "error";
 type SubagentArgs = Static<typeof SubagentParams>;
 type RequestOf<A extends Action> = Extract<SubagentRequest, { action: A }>;
-type ResolvedTask = { task: StartTask; agent: AgentConfig; brief?: BriefConfig };
+type ResolvedTask = { task: StartTask; agent: AgentConfig };
 
 interface SubagentDetails {
 	action: Action | "invalid";
@@ -132,16 +132,14 @@ const USER_AGENTS = describeAgents(discoverAgents(process.cwd(), "user").agents)
 
 const AGENT_DESCRIPTION = `Name of the agent to invoke. Available: ${USER_AGENTS}`;
 
-const USER_BRIEFS = describeBriefs(discoverBriefs());
-
-const BRIEF_DESCRIPTION = `Name of a brief to append to the agent's system prompt: standing instructions for one job, so the task holds only the inputs. Kept across resume. Available: ${USER_BRIEFS}`;
+const MODEL_DESCRIPTION = `Model for this run, overriding the agent's own: ${Object.keys(MODEL_ALIASES).join(", ")}, or a pi model pattern. Kept across resume.`;
 
 const TaskItem = Type.Object({
 	label: Type.String({ description: "Short title for this task, 3 to 7 words" }),
 	agent: Type.String({ description: AGENT_DESCRIPTION }),
 	task: Type.String({ description: "Task to delegate to the agent" }),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process" })),
-	brief: Type.Optional(Type.String({ description: BRIEF_DESCRIPTION })),
+	model: Type.Optional(Type.String({ description: MODEL_DESCRIPTION })),
 });
 
 const SubagentParams = Type.Object({
@@ -162,7 +160,7 @@ const SubagentParams = Type.Object({
 		StringEnum(["wake", "quiet"] as const, { description: "start: how a background result is delivered. Default wake." }),
 	),
 	cwd: Type.Optional(Type.String({ description: "start: working directory for the agent process" })),
-	brief: Type.Optional(Type.String({ description: `start: ${BRIEF_DESCRIPTION}` })),
+	model: Type.Optional(Type.String({ description: `start: ${MODEL_DESCRIPTION}` })),
 	agentScope: Type.Optional(
 		StringEnum(["user", "project", "both"] as const, {
 			description: 'start: which agent directories to use. Default "user". "both" adds project-local agents.',
@@ -258,22 +256,16 @@ async function awaitRuns(
 }
 
 /** Pair each requested task with its agent, or return the error naming the unknown agents. */
-function resolveTasks(request: RequestOf<"start">, agents: AgentConfig[], briefs: BriefConfig[]): ResolvedTask[] | ToolResult {
+function resolveTasks(request: RequestOf<"start">, agents: AgentConfig[]): ResolvedTask[] | ToolResult {
 	const resolved: ResolvedTask[] = [];
 	const unknownAgents: string[] = [];
-	const unknownBriefs: string[] = [];
 	for (const task of request.tasks) {
 		const agent = agents.find((candidate) => candidate.name === task.agent);
-		if (!agent) unknownAgents.push(`"${task.agent}"`);
-		const brief = task.brief ? briefs.find((candidate) => candidate.name === task.brief) : undefined;
-		if (task.brief && !brief) unknownBriefs.push(`"${task.brief}"`);
-		if (agent && (brief || !task.brief)) resolved.push({ task, agent, brief });
+		if (agent) resolved.push({ task, agent });
+		else unknownAgents.push(`"${task.agent}"`);
 	}
 	if (unknownAgents.length > 0) {
 		return errorResult("start", `Unknown agent: ${unknownAgents.join(", ")}. Available agents: ${describeAgents(agents)}.`);
-	}
-	if (unknownBriefs.length > 0) {
-		return errorResult("start", `Unknown brief: ${unknownBriefs.join(", ")}. Available briefs: ${describeBriefs(briefs)}.`);
 	}
 	return resolved;
 }
@@ -302,14 +294,14 @@ async function startTasks(
 	const background = request.background && call.canBackground;
 	const started: Run[] = [];
 	const failures: string[] = [];
-	for (const { task, agent, brief } of resolved) {
+	for (const { task, agent } of resolved) {
 		try {
 			const run = await call.registry.start({
 				agent,
 				label: task.label,
 				task: task.task,
 				cwd: task.cwd,
-				brief: brief?.filePath,
+				model: resolveModel(task.model),
 				agentScope: request.agentScope,
 				background,
 				notify: request.notify,
@@ -330,7 +322,7 @@ async function handleStart(request: RequestOf<"start">, call: Call): Promise<Too
 		return errorResult("start", `Too many tasks (${request.tasks.length}). Max is ${MAX_START_TASKS}.`);
 	}
 	const discovery = discoverAgents(call.ctx.cwd, request.agentScope);
-	const resolved = resolveTasks(request, discovery.agents, discoverBriefs());
+	const resolved = resolveTasks(request, discovery.agents);
 	if (!Array.isArray(resolved)) return resolved;
 	if (!(await approveProjectAgents(request, call.ctx, resolved, discovery.projectAgentsDir))) {
 		return textResult("start", "error", "Canceled: project-local agents not approved.");
@@ -715,7 +707,8 @@ export default function (pi: ExtensionAPI) {
 			"A subagent that needs a decision pauses: the result reads `status: paused` with its questions and a resume_id.",
 			'Answer from your own context, or ask the user first, then call { action: "resume", id, answers }.',
 			"Sessions are kept 7 days.",
-			`Default agent scope is "user" (the plugin's bundled agents plus ${path.join(getAgentDir(), "agents")}). Only these agents exist in that scope: ${USER_AGENTS}.`,
+			`Default agent scope is "user" (the plugin's bundled agents, other plugins' agents as plugin:name, and ${path.join(getAgentDir(), "agents")}). Only these agents exist in that scope: ${USER_AGENTS}.`,
+			`model overrides the agent's model for one run: ${Object.keys(MODEL_ALIASES).join(", ")}, or a pi model pattern.`,
 			`To enable project-local agents in ${CONFIG_DIR_NAME}/agents, set agentScope: "both" (or "project").`,
 		].join(" "),
 		parameters: SubagentParams,

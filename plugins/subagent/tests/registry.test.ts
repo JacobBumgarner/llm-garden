@@ -18,6 +18,7 @@ import {
 	requestAge,
 	restartPrompt,
 	type Run,
+	runModel,
 	type RunClient,
 	RunRegistry,
 	type RunSpec,
@@ -750,19 +751,16 @@ test("close stops every child and drops every later event, settle, and timer", a
 	await assert.rejects(registry.wait(), /closed/);
 });
 
-test("a brief is resolved against the run's cwd, stored in meta, and read into the system prompt on each launch", async (t) => {
+test("a model override beats the agent's model, is stored in meta, and survives a resume", async (t) => {
 	const { sessionDir, clients } = setup(t);
-	const briefDir = fs.mkdtempSync(path.join(os.tmpdir(), "brief-test-"));
-	t.after(() => fs.rmSync(briefDir, { recursive: true, force: true }));
-	fs.writeFileSync(path.join(briefDir, "critic.md"), "Ask hard questions.\n");
-	const prompts: string[] = [];
+	const models: (string | undefined)[] = [];
 	const registry = new RunRegistry({
 		sessionDir,
-		defaultCwd: briefDir,
+		defaultCwd: "/work",
 		findAgent: (name) => (name === AGENT.name ? AGENT : undefined),
 		childArgs: async (request) => {
 			const launch = await createChildArgs(sessionDir)(request);
-			prompts.push(fs.readFileSync(launch.args[launch.args.indexOf("--append-system-prompt") + 1], "utf-8"));
+			models.push(launch.model);
 			return launch;
 		},
 		createClient: ({ args, cwd }) => {
@@ -773,24 +771,26 @@ test("a brief is resolved against the run's cwd, stored in meta, and read into t
 	});
 	t.after(() => registry.close());
 
-	const run = await registry.start({ label: "Grill it", agent: AGENT, task: "plan.md", agentScope: "user", brief: "critic.md", background: true });
-	assert.equal(readMeta(sessionDir, run.id)?.brief, path.join(briefDir, "critic.md"));
-	assert.match(prompts[0], /^Do the work\.\n\nAsk hard questions\.\n\n/);
-
-	fs.writeFileSync(path.join(briefDir, "critic.md"), "Ask harder questions.\n");
+	const agent = { ...AGENT, model: "anthropic/claude-sonnet-5-5" };
+	const run = await registry.start({ label: "Read it cold", agent, task: "plan.md", agentScope: "user", model: "lilly-code/claude-opus-5-5[1m]", background: true });
+	assert.equal(run.model, "lilly-code/claude-opus-5-5[1m]");
+	assert.equal(readMeta(sessionDir, run.id)?.model, "lilly-code/claude-opus-5-5[1m]");
 	const first = clients.at(-1) as FakeClient;
+	assert.ok(first.args.includes("lilly-code/claude-opus-5-5[1m]"));
+	assert.ok(!first.args.includes("--thinking"));
+
 	first.turn(user("Task: plan.md"), reply("finished"));
 	first.exit(0);
 	await flush();
 	await registry.resume(run.id, { task: "again" });
-	assert.match(prompts[1], /Ask harder questions/);
+	assert.deepEqual(models, ["lilly-code/claude-opus-5-5[1m]", "lilly-code/claude-opus-5-5[1m]"]);
 });
 
-test("a brief that does not exist fails the start before any child spawns", async (t) => {
-	const { registry, spec, clients } = setup(t);
-	await assert.rejects(registry.start(spec({ brief: "missing/brief.md" })), /Brief not found: \/work\/missing\/brief\.md/);
-	assert.equal(clients.length, 0);
-	assert.equal(registry.list().length, 0);
+test("runModel picks the override, then the agent's model, then the orchestrator's", () => {
+	const dispatch = { model: "anthropic/claude-fable-5-2" };
+	assert.equal(runModel("x/override", { ...AGENT, model: "x/agent" }, dispatch), "x/override");
+	assert.equal(runModel(undefined, { ...AGENT, model: "x/agent" }, dispatch), "x/agent");
+	assert.equal(runModel(undefined, AGENT, dispatch), "anthropic/claude-fable-5-2");
 });
 
 test("the request clock starts at the prompt, stops while a tool runs, restarts at the batch's last tool result, and ends with the assistant message", async (t) => {
