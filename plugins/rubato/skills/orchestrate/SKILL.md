@@ -118,6 +118,9 @@ repo: only on a spoke that builds in another repo, the absolute path of that che
 completed: added at merge, the date and final commit sha, such as `2025-06-14 9c41e2a`
 base: the commit each stage group left from, with its group, such as `bf208cb (g1)`
 
+## Review asks
+optional, the user's own words: where they want a teammate's eyes
+
 ## Problem
 agent drafts in chat, user confirms, then it goes in the file
 
@@ -174,6 +177,14 @@ A  the answer, and what moved if anything
 draft in chat before writing it to the file. The user says what is missing or
 wrong, or that it stands. Only then does it go in the file. The user does not
 have to rewrite it.
+
+**Review asks.** Optional. One to three questions the user wants a teammate
+to answer when the plan is shared for review, such as "Is the single-`url`
+gap in D1 acceptable to cyber?" The user writes them, usually just before
+sharing. The agent may offer candidates from the `(open)` items and the
+`Fails when` lines, but only the user's wording goes in. A question that
+is answered is deleted, and its answer goes in the Review record. The
+editor pass leaves this section alone.
 
 **Overview.** Plain language, distilled from Details. It adds nothing Details
 does not hold. It is rewritten at Demo from the built code.
