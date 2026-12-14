@@ -145,6 +145,7 @@ interfaces and schemas, invariants, files per stage
 
 ### Stage 1: title
 - Status: pending
+- Effort: easy  |  hard
 - Planned: one or two sentences
 - Verify: the named check
 - Files: path, path
@@ -212,6 +213,13 @@ host faked, and the surface itself is a user stage. Files is one line, comma
 separated, corrected to the actual list at stage end. A stage that belongs to
 the user, such as deploy, approve, or try the thing, has `Do` and `See` in
 place of Planned, Verify, and Files.
+
+`Effort` sets which model builds the stage, and the orchestrator sets it at
+Plan time. A stage is `hard` when Details leaves it real design work: a new
+interface or algorithm, concurrency, a migration of persistent state, or a
+change across several components with an invariant to hold. Everything else
+is `easy`. The user can flip it at the design review. A user stage has no
+Effort.
 
 Every stage block opens with `Status` and closes with `Outcome`. Status is one
 keyword and nothing else: `pending`, `in progress`, `blocked`, `done`,
@@ -283,8 +291,8 @@ another spoke must honor is copied up to the hub's Decisions at that moment.
 
 The user says what they want. Name the plan in kebab-case after the thing the
 user named, `stash-list` for "a /stash list command". Before the first
-question, quick recon on the light tier with agent `rubato:recon` reads the
-repo so the questions are grounded. Its task is the questions and an
+question, quick recon with agent `rubato:recon` reads the repo so the
+questions are grounded. Its task is the questions and an
 output path under scratch.
 
 The goal of Q&A is a deep, shared understanding before anything is designed: the
@@ -293,7 +301,7 @@ edge cases, failure modes, and what done looks like. It runs in cycles.
 
 - **User round.** Questions organized by theme, each with context, as many as
   the theme needs.
-- **Delegate round.** Recon fills gaps. A critic on a different model pokes at
+- **Delegate round.** Recon fills gaps. A critic, `rubato:critic`, pokes at
   the forming requirements and asks what a skeptical lead would. Every settled
   answer goes in the Review record under Delegates.
 - **Next user round.** Open with a short statement of what you now understand,
@@ -335,9 +343,9 @@ Background. Write the plan file in this order.
 1. **Details.** The orchestrator writes it first, from the Q&A and the recon,
    so that what implementers must agree on is fixed before any stage is
    written.
-2. **Stages.** The orchestrator writes the stage blocks, then the index above
-   them.
-3. **Critics.** Two delegates on a different model, sent together with agent
+2. **Stages.** The orchestrator writes the stage blocks, each with its
+   Effort, then the index above them.
+3. **Critics.** Two delegates, sent together with agent
    `rubato:critic`, one told the design half and one the placement
    half. Each writes to its own file under scratch. Copy their questions into
    the Review record under Delegates, then answer every one or change the plan
@@ -377,14 +385,15 @@ and answers go in the Review record under User. The session ends when the user
 says approved. Say that the fresh-reader check runs next in background and that
 the user is called back only if it raises a question needing them.
 
-**Fresh-reader check.** Background, after the user says approved. A delegate on
-another model gets agent `rubato:fresh-reader`, the repo, and the plan file
-path, nothing else. The agent file defines what it reports and what counts as
-a guess. The
+**Fresh-reader check.** Background, after the user says approved. A delegate
+with agent `rubato:fresh-reader` gets the repo and the plan file path,
+nothing else. The agent file defines what it reports and what counts as a
+guess. The
 orchestrator sorts the findings: a guess becomes a stated fact in Details,
 a contradiction with the code is corrected, and anything that would need the
 user is recorded `(open)` in the Review record and asked at the start of the
-next session. Then one more pass on a third model with the same agent. Two
+next session. Then one more pass with the same agent and `model: sonnet`, so
+the plan is read the way an easy stage's implementer reads it. Two
 passes is the cap. What a second pass still reports is fixed and the check
 ends. Each pass adds to Details only what closes a guess. A line that tells
 the implementer how to type something they could not get wrong does not
@@ -406,12 +415,15 @@ Background. Three steps per stage, in dependency order, independent stages in
 parallel in their own worktrees.
 
 1. **Implement.** A delegate gets agent `rubato:implementer`, the repo, the
-   plan file path, and the stage number. It builds, passes Verify and the gates, and
-   commits the stage once.
-2. **Review.** A delegate on another model gets agent `rubato:reviewer`, the
-   repo, the plan file path, the stage number, and the commit. It edits to the
-   cleanup bar in its agent file, folds its fixups into the stage commit, and rewrites the
-   message under the Commits form. It returns what it changed and anything it
+   plan file path, and the stage number. An easy stage runs on the agent's
+   default, Sonnet. A hard stage adds `model: opus`. It builds, passes Verify
+   and the gates, and commits the stage once.
+2. **Review.** A delegate gets the repo, the plan file path, the stage
+   number, and the commit. An easy stage goes to `rubato:reviewer`, on Opus.
+   A hard stage goes to `rubato:reviewer-hard`, on GPT-6 Astra, so an Opus
+   build is never reviewed by Opus. It edits to the cleanup bar in the
+   reviewer's agent file, folds its fixups into the stage commit, and rewrites
+   the message under the Commits form. It returns what it changed and anything it
    left because it would change a Decision.
 3. **Record.** The orchestrator sets Status, writes the Outcome per the spec,
    and updates the stage's index line. Where the build diverged from the
@@ -483,9 +495,9 @@ user reports it done.
 ### Demo
 
 First, in background. Rewrite Overview from the built code and the current
-Details. Then a second fresh-reader check: a delegate on another model gets
-agent `rubato:fresh-reader`, the repo, the plan file path, and the word that
-the code is built. It names every line where the file no longer describes what got
+Details. Then a second fresh-reader check: a delegate with agent
+`rubato:fresh-reader`, on its default, gets the repo, the plan file path, and
+the word that the code is built. It names every line where the file no longer describes what got
 built. Fix each in place. Then an editor pass on Overview, Decisions, and
 Details.
 
@@ -519,25 +531,36 @@ when a session is done, and say when they are next needed.
 
 ### Delegation and evidence
 
-Three tiers of model, named by the aliases both hosts accept. **Light**,
-`haiku`, for lookups, retrieval, reading the repo, summarizing, and any check
-with a mechanical answer, used without limit. **Mid**, `sonnet`, for recon
-with judgment, critique, mechanical stages, and design-bearing
-implementation. **Heavy**, `opus`, for reviewing work a lower tier produced
-and for critique where the design is in doubt. A review always runs on a
-different model than the work it reviews, and a critic or fresh reader on a
-different model than yours. Each agent file names its default tier in its
-`model:` line. Pass `model` on a launch only where this skill asks for another
-model, or where the default is the model you run on. In pi, `model` also takes
-a pi model pattern, such as `glm` for a free model.
+Each role's model is the `model:` line in its agent file, so a role runs on
+the same model in pi and Claude Code. The defaults:
+
+- `rubato:recon` on GLM 5.2 (`claude-lillypod-glm`), which runs on-prem, so
+  recon is used without limit.
+- `rubato:critic` on GPT-6 Sol (`claude-gpt-6-sol`). `model: opus` is the
+  alternative when the design is in doubt.
+- `rubato:fresh-reader` on GPT-6 Astra (`claude-gpt-6-astra`).
+- `rubato:implementer` on Sonnet, with `model: opus` for a hard stage.
+- `rubato:reviewer` on Opus, and `rubato:reviewer-hard` on GPT-6 Astra for a
+  hard stage.
+- `rubato:editor` and `rubato:organizer` on Sonnet.
+- `rubato:series-reviewer` on Opus.
+
+A review always runs on a different model than the work it reviews, and the
+defaults hold that. Pass `model` on a launch only where this skill says to.
+Claude Code accepts only `sonnet`, `opus`, `haiku`, or `fable` there, so a
+role that needs a non-Claude model gets its own agent file, as
+`reviewer-hard` does. The GPT and GLM models reach Claude Code through the
+lilly-code gateway, so a Claude Code user needs lilly-code. In an agent file,
+name a non-Claude model by its `claude-` id, such as `claude-gpt-6-sol`,
+which both hosts resolve. To change a role's default, edit its `model:` line.
 
 Each delegate is a fresh session that cannot read this skill. Its standing
 instructions are its agent file, one per job, in this plugin's `agents/`
 directory: `rubato:recon`, `rubato:critic`, `rubato:fresh-reader`,
-`rubato:implementer`, `rubato:reviewer`, `rubato:editor`,
-`rubato:organizer`, and `rubato:series-reviewer`. Launch one through the
-host's subagent tool with the agent, the task, and a model when one is
-needed. In Claude Code that is the Agent tool with `subagent_type`, `prompt`,
+`rubato:implementer`, `rubato:reviewer`, `rubato:reviewer-hard`,
+`rubato:editor`, `rubato:organizer`, and `rubato:series-reviewer`. Launch one
+through the host's subagent tool with the agent, the task, and a model when
+one is needed. In Claude Code that is the Agent tool with `subagent_type`, `prompt`,
 and `model`. In pi it is `subagent` `start` with `agent`, `task`, and
 `model`.
 
@@ -602,8 +625,8 @@ docstrings. Short sentences. One idea per sentence. Active voice, present tense.
 Common words. Verbs stay verbs: "the hook checks types", not "the hook performs
 type checking".
 
-**Editor pass.** Before the user reads a plan file, a fresh mid-tier delegate
-edits it for reading. Its agent is `rubato:editor`. The task you give it is
+**Editor pass.** Before the user reads a plan file, a fresh delegate edits it
+for reading. Its agent is `rubato:editor`. The task you give it is
 one line: the file path and the sections. When it returns, read the
 diff of the plan file and revert any line where a fact changed and not only
 its phrasing. Anything the delegate lists under possible fact issues, you

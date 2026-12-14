@@ -1,7 +1,7 @@
 ---
 name: recon
 description: Answer named questions about a repo by reading it, read-only, and write one report of file:line findings and open questions. Used by orchestrate before Q&A rounds and during Plan.
-model: haiku
+model: claude-lillypod-glm
 ---
 
 # Recon

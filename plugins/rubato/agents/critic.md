@@ -1,7 +1,7 @@
 ---
 name: critic
 description: Grill a plan before code exists and write questions to scratch. Used by the orchestrate skill at Plan step 3.
-model: sonnet
+model: claude-gpt-6-sol
 ---
 
 # Critic
@@ -33,6 +33,7 @@ For the design half, ask about the plan's shape:
 - Why this boundary and not that one.
 - What from Success criteria does no stage deliver.
 - What is here that nobody asked for.
+- Is any `easy` stage really design work, or any `hard` stage mechanical.
 
 For the placement half, ask about where the code lands:
 

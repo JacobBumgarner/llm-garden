@@ -1,7 +1,7 @@
 ---
 name: fresh-reader
 description: Read a plan cold and report every guess, or at demo every line that no longer matches the code. Used by orchestrate after approval and at Demo.
-model: sonnet
+model: claude-gpt-6-astra
 ---
 
 # Fresh reader

@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { discoverAgents, loadPluginAgents, PLUGINS_DIR } from "../extensions/agents.ts";
 import { MODEL_ALIASES, resolveModel } from "../extensions/models.ts";
 
-const RUBATO = ["critic", "editor", "fresh-reader", "implementer", "organizer", "recon", "reviewer", "series-reviewer"].map((n) => `rubato:${n}`);
+const RUBATO = ["critic", "editor", "fresh-reader", "implementer", "organizer", "recon", "reviewer", "reviewer-hard", "series-reviewer"].map(
+	(n) => `rubato:${n}`,
+);
 
 test("the rubato agents are discovered as rubato:name with their models resolved", () => {
 	const agents = loadPluginAgents(PLUGINS_DIR).filter((agent) => agent.name.startsWith("rubato:"));
@@ -16,8 +18,9 @@ test("the rubato agents are discovered as rubato:name with their models resolved
 	);
 	for (const agent of agents) {
 		assert.ok(agent.description.length > 20, `${agent.name} has a description`);
-		assert.ok(Object.values(MODEL_ALIASES).includes(agent.model ?? ""), `${agent.name} runs an aliased model, got ${agent.model}`);
+		assert.ok(agent.model, `${agent.name} names a model`);
 		assert.ok(agent.systemPrompt.trim().length > 100, `${agent.name} has a body`);
+		assert.ok(!agent.systemPrompt.includes("${CLAUDE_PLUGIN_ROOT}"), `${agent.name} has the plugin root expanded`);
 	}
 	const names = discoverAgents(process.cwd(), "user").agents.map((agent) => agent.name);
 	for (const name of RUBATO) assert.ok(names.includes(name), `${name} is in user scope`);
@@ -30,11 +33,16 @@ test("plugin agents take the plugin dir name as prefix and skip files without fr
 		fs.mkdirSync(path.join(root, "beta"));
 		fs.writeFileSync(path.join(root, "alpha", "agents", "scout.md"), "---\nname: scout\ndescription: Look around.\nmodel: haiku\n---\nLook.\n");
 		fs.writeFileSync(path.join(root, "alpha", "agents", "notes.md"), "No frontmatter.\n");
-		const agents = loadPluginAgents(root);
+		fs.writeFileSync(path.join(root, "alpha", "agents", "wrap.md"), "---\nname: wrap\ndescription: Wrap scout.\n---\nRead ${CLAUDE_PLUGIN_ROOT}/agents/scout.md.\n");
+		const agents = loadPluginAgents(root).sort((x, y) => x.name.localeCompare(y.name));
 		assert.deepEqual(
 			agents.map((agent) => [agent.name, agent.model]),
-			[["alpha:scout", MODEL_ALIASES.haiku]],
+			[
+				["alpha:scout", MODEL_ALIASES.haiku],
+				["alpha:wrap", undefined],
+			],
 		);
+		assert.equal(agents[1].systemPrompt.trim(), `Read ${path.join(root, "alpha")}/agents/scout.md.`);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}

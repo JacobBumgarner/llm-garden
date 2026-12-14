@@ -73,8 +73,14 @@ function parseToolList(value: unknown): string[] | undefined {
 	return tools.length > 0 ? tools : undefined;
 }
 
-/** Load every agent file in `dir`, each named `{prefix}{name}`. */
-function loadAgentsFromDir(dir: string, source: "user" | "project", prefix = ""): AgentConfig[] {
+/** The plugin root variable Claude Code expands in a plugin's files. */
+const PLUGIN_ROOT_VAR = "${CLAUDE_PLUGIN_ROOT}";
+
+/**
+ * Load every agent file in `dir`, each named `{prefix}{name}`. With `pluginRoot`, every
+ * `${CLAUDE_PLUGIN_ROOT}` in a body becomes that path, as Claude Code expands it.
+ */
+function loadAgentsFromDir(dir: string, source: "user" | "project", prefix = "", pluginRoot?: string): AgentConfig[] {
 	const agents: AgentConfig[] = [];
 
 	if (!fs.existsSync(dir)) {
@@ -111,7 +117,7 @@ function loadAgentsFromDir(dir: string, source: "user" | "project", prefix = "")
 			description: frontmatter.description,
 			tools: parseToolList(frontmatter.tools),
 			model: resolveModel(frontmatter.model),
-			systemPrompt: body,
+			systemPrompt: pluginRoot ? body.replaceAll(PLUGIN_ROOT_VAR, pluginRoot) : body,
 			source,
 			filePath,
 		});
@@ -140,7 +146,7 @@ function findNearestProjectAgentsDir(cwd: string): string | null {
 	}
 }
 
-/** Load the agents of every plugin under `pluginsDir` except this one, each named `{plugin}:{name}`. */
+/** Load the agents of every plugin under `pluginsDir` except this one, each named `{plugin}:{name}`, with the plugin root expanded in each body. */
 export function loadPluginAgents(pluginsDir: string = PLUGINS_DIR): AgentConfig[] {
 	let entries: fs.Dirent[];
 	try {
@@ -151,7 +157,10 @@ export function loadPluginAgents(pluginsDir: string = PLUGINS_DIR): AgentConfig[
 	return entries
 		.filter((entry) => entry.isDirectory() && path.join(pluginsDir, entry.name) !== PLUGIN_DIR)
 		.sort((a, b) => a.name.localeCompare(b.name))
-		.flatMap((entry) => loadAgentsFromDir(path.join(pluginsDir, entry.name, "agents"), "user", `${entry.name}:`));
+		.flatMap((entry) => {
+			const root = path.join(pluginsDir, entry.name);
+			return loadAgentsFromDir(path.join(root, "agents"), "user", `${entry.name}:`, root);
+		});
 }
 
 /**
