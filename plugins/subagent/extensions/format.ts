@@ -10,6 +10,7 @@
 import * as os from "node:os";
 import type { Message } from "@earendil-works/pi-ai";
 import { formatQuestionsForOrchestrator } from "../../ask/api.ts";
+import { agentDisplay } from "../../shared/model-alias.ts";
 import type { DetachReason } from "./blocked.ts";
 import { getFinalOutput } from "./pause.ts";
 import { stallAge } from "./stall.ts";
@@ -416,7 +417,7 @@ function overlayAge(run: Run, now: number): string {
 }
 
 function overlayHead(run: Run): string {
-	return `${OVERLAY_ICONS[run.state]} ${run.agent} ${run.id}  ${run.label}  `;
+	return `${OVERLAY_ICONS[run.state]} ${agentDisplay(run.agent, run.model)} ${run.id}  ${run.label}  `;
 }
 
 /** Return the width at which `formatOverlayRow` shows the whole row with one space before the age: the width a pan can reveal. */
@@ -479,7 +480,8 @@ export interface CallLineArgs {
 	label?: string;
 	agent?: string;
 	task?: string;
-	tasks?: { label: string; agent: string; task: string }[];
+	model?: string;
+	tasks?: { label: string; agent: string; task: string; model?: string }[];
 	id?: string;
 	ids?: string[];
 	mode?: string;
@@ -491,11 +493,15 @@ function labelSuffix(label: string | undefined): string {
 	return label ? ` · ${previewText(label, 80)}` : "";
 }
 
-/** Render the start call line: agent and label, with later tasks on their own lines when `expanded` or as a count otherwise. */
+/** Render the start call line: agent, any model override, and label, with later tasks on their own lines when `expanded` or as a count otherwise. */
 function formatStartLine(args: CallLineArgs, expanded: boolean): string {
 	const tasks = args.tasks ?? [];
-	if (tasks.length === 0) return `subagent start ${args.agent ?? "..."}${labelSuffix(args.label)}`;
-	const line = (item: { agent: string; label: string }) => `${item.agent}${labelSuffix(item.label)}`;
+	if (tasks.length === 0) {
+		const name = args.agent ? agentDisplay(args.agent, args.model) : "...";
+		return `subagent start ${name}${labelSuffix(args.label)}`;
+	}
+	const line = (item: { agent: string; label: string; model?: string }) =>
+		`${agentDisplay(item.agent, item.model ?? args.model)}${labelSuffix(item.label)}`;
 	const first = `subagent start ${line(tasks[0])}`;
 	if (expanded) return [first, ...tasks.slice(1).map((item) => `  ${line(item)}`)].join("\n");
 	return tasks.length > 1 ? `${first} +${tasks.length - 1} more` : first;

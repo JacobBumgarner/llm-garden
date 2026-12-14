@@ -345,6 +345,19 @@ test("formatOverlayRow shows paused questions and the state of finished rows", (
 	assert.match(formatOverlayRow(liveRun({ state: "failed" }), NOW, 60), /^✗ glm sub-bddd {2}Say pong {2}failed +30s ago$/);
 });
 
+test("formatOverlayRow names a plugin agent by its short name and model", () => {
+	const row = formatOverlayRow(liveRun({ agent: "rubato:fresh-reader", model: "lilly-code/claude-opus-5-5[1m]", state: "done" }), NOW, 60);
+	assert.match(row, /^✓ fresh-reader \(opus 5\.5\) sub-bddd {2}Say pong {2}done/);
+});
+
+test("formatCallLine shows a start's model override beside the short agent name", () => {
+	assert.equal(formatCallLine({ action: "start", agent: "rubato:critic", model: "opus", label: "Grill" }), "subagent start critic (opus) · Grill");
+	assert.equal(
+		formatCallLine({ action: "start", model: "haiku", tasks: [{ agent: "rubato:recon", label: "Look", task: "a" }] }),
+		"subagent start recon (haiku) · Look",
+	);
+});
+
 test("formatOverlayRow grows past the requested width instead of cutting the detail", () => {
 	const longRun = liveRun({ label: "L".repeat(120) });
 	const row = formatOverlayRow(longRun, NOW, 40);

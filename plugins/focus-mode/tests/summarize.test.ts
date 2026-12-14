@@ -83,6 +83,14 @@ describe("summarize", () => {
 		]);
 	});
 
+	it("shows a plugin agent by its short name and its model once the run reports one", () => {
+		assert.deepEqual(summarize(tool("subagent", { action: "start", agent: "rubato:critic", model: "opus", label: "Grill" })), [
+			"… subagent critic (opus) · Grill",
+		]);
+		const run = { agent: "rubato:fresh-reader", model: "lilly-code/claude-opus-5-5[1m]", label: "Read it", state: "done", usage: {} };
+		assert.deepEqual(summarize(tool("subagent", {}, done({ runs: [run] }))), ["subagent fresh-reader (opus 5.5) · Read it · done"]);
+	});
+
 	it("shows a wait call by action and ids", () => {
 		assert.deepEqual(summarize(tool("subagent", { action: "wait", ids: ["a1", "b2"] })), ["… subagent wait a1 b2"]);
 		assert.deepEqual(summarize(tool("subagent", { action: "stop", id: "a1", label: "Scan" })), [

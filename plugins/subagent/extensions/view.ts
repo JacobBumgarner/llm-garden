@@ -22,6 +22,7 @@
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { matchesKey, sliceByColumn, stripTerminalSequences, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 import { CopyFeedback } from "../../shared/copy-feedback.ts";
+import { agentDisplay } from "../../shared/model-alias.ts";
 import { openOverlay, OverlaySlot } from "../../shared/overlay.ts";
 import { cellAt, DragAutoScroll, highlightSelection, type PaintedText, TextSelection } from "../../shared/selection.ts";
 import { Viewport } from "../../shared/viewport.ts";
@@ -567,7 +568,7 @@ async function openActionsPanel(ctx: ExtensionContext, registry: ViewRegistry, r
 				entries: () => log.visible(),
 				groups: () => log.groups(),
 				label: (group) => log.label(group),
-				title: `· ${run.agent} ${run.label}`,
+				title: `· ${agentDisplay(run.agent, run.model)} ${run.label}`,
 				rows: () => tui.terminal.rows,
 				requestRender: () => tui.requestRender(),
 				theme,

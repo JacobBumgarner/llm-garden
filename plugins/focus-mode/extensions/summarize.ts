@@ -7,6 +7,7 @@
  * sit under the command text.
  */
 
+import { agentDisplay } from "../../shared/model-alias.ts";
 import { splitShell } from "./shell.ts";
 import type { ToolItem } from "./types.ts";
 
@@ -151,17 +152,18 @@ function statusLine(runs: Record<string, unknown>[]): string {
 	return ["subagent status", ...parts].join(" · ");
 }
 
-/** Join a run's identity and trailing parts into one `subagent` line. */
-function runLine(agent: string | undefined, label: string | undefined, rest: string[]): string {
-	return [`subagent ${agent ?? ""}`.trimEnd(), ...(label ? [label] : []), ...rest].join(" · ");
+/** Join a run's identity and trailing parts into one `subagent` line, the agent shown with its model when known. */
+function runLine(agent: string | undefined, label: string | undefined, rest: string[], model?: string): string {
+	const name = agent ? agentDisplay(agent, model) : "";
+	return [`subagent ${name}`.trimEnd(), ...(label ? [label] : []), ...rest].join(" · ");
 }
 
 /** Lines for a call that has no result details yet, built from its arguments. */
 function subagentArgsLines(args: Record<string, unknown>): string[] {
 	const tasks = asArray(args.tasks).map(asRecord);
-	if (tasks.length > 0) return tasks.map((task) => runLine(str(task.agent), str(task.label), []));
+	if (tasks.length > 0) return tasks.map((task) => runLine(str(task.agent), str(task.label), [], str(task.model) ?? str(args.model)));
 	const action = str(args.action);
-	if (action === undefined || action === "start") return [runLine(str(args.agent), str(args.label), [])];
+	if (action === undefined || action === "start") return [runLine(str(args.agent), str(args.label), [], str(args.model))];
 	const ids = asArray(args.ids).filter((id): id is string => typeof id === "string");
 	const target = str(args.id) ?? ids.join(" ");
 	const label = str(args.label);
@@ -173,7 +175,7 @@ function summarizeSubagent(item: ToolItem, running: boolean): string[] {
 	if (runs.length === 0) return subagentArgsLines(item.args).map((line) => mark(line, running));
 	if (item.args.action === "status") return [mark(statusLine(runs), running)];
 	return runs.map((run) => {
-		const base = runLine(str(run.agent), str(run.label), runProgress(run));
+		const base = runLine(str(run.agent), str(run.label), runProgress(run), str(run.model));
 		return mark(run.state === "failed" ? `${base} error` : base, running);
 	});
 }

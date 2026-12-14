@@ -26,3 +26,20 @@ export function modelAlias(id: string): string {
 			.replace(/-(\d+)-(\d+)/, " $1.$2")
 	);
 }
+
+/** Letters and digits only, so `sonnet-5-5` and `sonnet 5.5` compare equal. */
+function squash(text: string): string {
+	return text.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Return a subagent's display name: the agent name without its `plugin:` prefix, then the short
+ * model name in parentheses, such as `fresh-reader (opus 5.5)`. `model` is a `provider/id` or a
+ * bare id. The model is left out when unknown or when the agent is already named for it, as `glm` is.
+ */
+export function agentDisplay(agent: string, model?: string): string {
+	const name = agent.slice(agent.lastIndexOf(":") + 1);
+	if (!model) return name;
+	const alias = modelAlias(model.slice(model.lastIndexOf("/") + 1));
+	return squash(alias) === squash(name) ? name : `${name} (${alias})`;
+}

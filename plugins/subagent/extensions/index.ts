@@ -77,6 +77,7 @@ import {
 	snapshotRun,
 } from "./format.ts";
 import { type Action, parseParams, type StartTask, type SubagentRequest } from "./params.ts";
+import { agentDisplay } from "../../shared/model-alias.ts";
 import { MODEL_ALIASES, resolveModel } from "./models.ts";
 import { getFinalOutput } from "./pause.ts";
 import { type DispatchDefaults, errorText, isActive, isFinished, type Run, RunRegistry } from "./registry.ts";
@@ -451,9 +452,10 @@ function runNote(run: RunSnapshot, theme: Theme): string {
 	return note;
 }
 
-/** Render a run's header line: state icon, bold agent, its label, then `tail`. */
-function headerLine(run: { agent: string; label: string; state: RunState }, tail: string, theme: Theme): string {
-	return `${stateIcon(run, theme)} ${theme.fg("toolTitle", theme.bold(run.agent))} ${theme.fg("accent", run.label)}${tail}`;
+/** Render a run's header line: state icon, bold agent with its model, its label, then `tail`. */
+function headerLine(run: { agent: string; model?: string; label: string; state: RunState }, tail: string, theme: Theme): string {
+	const name = agentDisplay(run.agent, run.model);
+	return `${stateIcon(run, theme)} ${theme.fg("toolTitle", theme.bold(name))} ${theme.fg("accent", run.label)}${tail}`;
 }
 
 /** Render one run's header: icon, agent, label, source, id, and its note. */
@@ -489,7 +491,7 @@ function collapsedBody(run: RunSnapshot, theme: Theme, limit: number): string {
 /** Render one run collapsed: header, body, and usage. */
 function renderRunCollapsed(run: RunSnapshot, theme: Theme, limit: number): string {
 	const lines = [runHeader(run, theme), collapsedBody(run, theme, limit)];
-	const usage = formatUsageStats(run.usage, run.model);
+	const usage = formatUsageStats(run.usage);
 	if (usage) lines.push(theme.fg("dim", usage));
 	return lines.join("\n");
 }
@@ -512,7 +514,7 @@ function addRunExpanded(container: Container, run: RunSnapshot, theme: Theme): v
 		container.addChild(new Spacer(1));
 		container.addChild(new Markdown(finalOutput.trim(), 0, 0, getMarkdownTheme()));
 	}
-	const usage = formatUsageStats(run.usage, run.model);
+	const usage = formatUsageStats(run.usage);
 	if (usage) {
 		container.addChild(new Spacer(1));
 		text(theme.fg("dim", usage));
@@ -550,7 +552,7 @@ function renderResultsCollapsed(runs: RunSnapshot[], theme: Theme): Text {
 /** Render the started or detached notice as one line per run. */
 function renderNotice(note: string, runs: RunSnapshot[], theme: Theme): Text {
 	const lines = runs.map(
-		(run) => `${theme.fg("accent", "▶")} ${theme.fg("toolTitle", run.agent)} ${theme.fg("muted", `${run.sessionId} ${note}`)}`,
+		(run) => `${theme.fg("accent", "▶")} ${theme.fg("toolTitle", agentDisplay(run.agent, run.model))} ${theme.fg("muted", `${run.sessionId} ${note}`)}`,
 	);
 	return new Text(lines.join("\n"), 0, 0);
 }
@@ -565,7 +567,7 @@ function renderCall(args: SubagentArgs, theme: Theme, expanded: boolean): Text {
 /** Render the live progress of a running call: one line per run, led by the agent and id when several run. */
 function renderProgress(runs: RunSnapshot[], theme: Theme): Text {
 	const lines = runs.map((run) => {
-		const lead = runs.length > 1 ? `${run.agent} ${run.sessionId}  ` : "";
+		const lead = runs.length > 1 ? `${agentDisplay(run.agent, run.model)} ${run.sessionId}  ` : "";
 		return theme.fg("dim", `${lead}${formatProgressLine(run)}`);
 	});
 	return new Text(lines.join("\n") || theme.fg("muted", "(starting...)"), 0, 0);
@@ -612,7 +614,7 @@ function renderResultMessage(
 ): Box {
 	const box = new Box(options.outputPad, 1, (text) => theme.bg("customMessageBg", text));
 	const headers = (details?.runs ?? []).map((run) => {
-		const usage = formatUsageStats(run.usage, run.model);
+		const usage = formatUsageStats(run.usage);
 		const tail = theme.fg("muted", ` ${run.sessionId} ${run.state}`) + (usage ? theme.fg("dim", ` ${usage}`) : "");
 		return headerLine(run, tail, theme);
 	});
