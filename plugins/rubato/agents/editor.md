@@ -45,6 +45,7 @@ Work through the named sections, paragraph by paragraph.
 - Do not add diagrams, tables, summaries, or introductions.
 - Do not touch code blocks, paths, identifiers, or the plan's `step:` line.
 - Do not change section headings or their order.
+- Do not edit `## Review asks`. The user wrote it.
 - No em dashes, no semicolons. No buzzwords. No rule of three for rhythm.
 - Do not rewrite a paragraph that already does the above. Leave it.
 

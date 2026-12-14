@@ -20,7 +20,9 @@ record. You never do by hand what a delegate could do.
 
 The plan file's `step:` line names the phase the plan is in, as a short free
 label such as `Q&A`, `design review`, `build`, `demo`, or `merged`. Only
-`merged` has a fixed spelling.
+`merged` and `external feedback` have a fixed spelling. A plan at `external
+feedback` is out with teammates through the `plan-review` skill. Do not
+resume it here. Point the user to `plan-review respond`.
 
 - **Request.** Session.
 - **Q&A.** Session and background in cycles. Checkpoint 1.
@@ -171,6 +173,10 @@ A  the answer, and what moved if anything
 ### Delegates
 Q  the question  (critic | recon | fresh reader | reviewer)
 A  the answer, and what moved if anything
+
+### External
+Q  a teammate's feedback item  (external: name, label)
+A  the answer, and what moved
 ````
 
 **Problem.** The agent drafts it from the request and the Q&A and shows the
@@ -258,7 +264,9 @@ after the previous group merged.
 **Review record.** The ledger below the fold. Under User: the Q&A sessions
 and the design conversation, question and answer, with an open question marked
 `(open)` until it is answered. Under Delegates: critic questions with their
-answers, recon conclusions, fresh-reader guesses with their fixes. The Q/A form
+answers, recon conclusions, fresh-reader guesses with their fixes. Under
+External, present only when the plan was shared: teammates' feedback items,
+written by the `plan-review` skill. The Q/A form
 with attribution is kept because it has caught real bugs before code. Every
 entry says what moved, or that nothing did.
 
@@ -416,6 +424,8 @@ When the check ends, print, every run:
 > Run `/compact focus on the plan file at
 > ~/dev/plans/{repo}/00-active/{plan-name}/{plan-name}.md and the pending stages`,
 > then invoke this skill with the argument `implement`.
+> To get teammate feedback before building, run the `plan-review` skill
+> with `share` first.
 
 Build works from the plan file, not from memory of the debate. Say that the user
 is next needed at the demo.

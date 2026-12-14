@@ -55,6 +55,7 @@ There are many other workflows around, but these are mine :)
 | Plugin | Skill | Details |
 | --- | --- | --- |
 | `rubato` | `orchestrate` | A phased development wrkflow where agents design and build while the user reviews at fixed checkpoints. Aims to place the dev into a "tech lead" position rather than author. Four phases: discovery (Q&A and recon), whiteboard (iterated design, presented as a pitch and the questions it survived), plan (staged into ordered, verifiable units), and build (implement, review, cleanup, and a final report against what was approved). |
+| `rubato` | `plan-review` | Shares an approved plan with teammates before build, sits beside a reviewer as a fact-checker while they read, and works the feedback back into the plan. Knows nothing about where plans are shared: the destination's own `AGENTS.md` says how. |
 | `rubato` | `commit-flow` | Rewrites a branch of agent commits into a series of semantic commits a person can read, checks that the final code is unchanged, drafts the PR body, and folds the user's fixes back in. |
 
 
