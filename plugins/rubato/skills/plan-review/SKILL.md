@@ -34,6 +34,19 @@ opinion on the design only when the reviewer asks for one.
 
 Invoked without a mode, ask which one, unless the request makes it plain.
 
+## Sessions
+
+Each mode needs only files, so none depends on an earlier conversation.
+
+- **share** runs in the author's session right after orchestrate approves
+  the plan, or in a new or compacted session. It reads the plan file.
+- **review** runs in a new session on the reviewer's machine, started in
+  the reviewer's checkout of the code. It must not carry the author's
+  conversation. Its fact check is worth having because it knows only what
+  the plan, the shared files, and the code say.
+- **respond** runs in a new or compacted session. It reads the plan file
+  and the feedback.
+
 ## Labels
 
 A plan is read in one place and discussed in chat, so both use the same
