@@ -42,7 +42,8 @@ Work through the named sections, paragraph by paragraph.
 
 - Do not add, remove, or soften a claim. If a sentence says 2 s, it still
   says 2 s. If it names a file, it still names that file.
-- Do not add diagrams, tables, summaries, or introductions.
+- Do not add diagrams, tables, summaries, or introductions. Leave any table,
+  diagram or image the Overview already has as it is.
 - Do not touch code blocks, paths, identifiers, or the plan's `step:` line.
 - Do not change section headings or their order.
 - Do not edit `## Review asks`. The user wrote it.

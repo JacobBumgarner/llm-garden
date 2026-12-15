@@ -129,7 +129,9 @@ agent drafts in chat, user confirms, then it goes in the file
 ## Design
 
 ### Overview
-plain language, distilled from Details, rewritten at Demo from the code
+plain language, short points, distilled from Details, rewritten at Demo
+from the code. Optionally tables, ```mermaid diagrams, or images that
+show the change
 
 ### Decisions
 - Chose X over Y because Z. Fails when W.
@@ -194,6 +196,21 @@ editor pass leaves this section alone.
 
 **Overview.** Plain language, distilled from Details. It adds nothing Details
 does not hold. It is rewritten at Demo from the built code.
+
+Write it to be skimmed. Short points beat paragraphs. Pick whatever shape
+carries this change fastest. These are ideas, not a form:
+
+- A table, when the change is a rule across cases, such as which
+  environment may call which endpoint.
+- A ```mermaid diagram, when the change is a flow with branches or a path
+  through components.
+- Today and after, when the change is mostly a before-and-after.
+- An image file in the plan dir, linked from the Overview, when nothing
+  above fits.
+- Plain short points, when the change has no shape worth drawing.
+
+Use a picture only when it says something the points cannot. The user
+can ask for a different shape at the design review.
 
 **Decisions.** Each reads `Chose X over Y because Z. Fails when W.` A Decision
 is a real alternative that shapes structure or behavior and that convention does
@@ -635,7 +652,8 @@ commit bodies. The agent files carry their own copy.
 - No throat-clearing and no buzzwords: delve, robust, comprehensive, leverage,
   seamless, streamline, crucial, unlock.
 - Concrete over abstract. Name the file, function, or flag, in backticks.
-- Structural markdown only: lists, fenced blocks, bold keywords. No tables.
+- Structural markdown only: lists, fenced blocks, bold keywords. No tables,
+  except in a plan's Overview.
 - Never estimate in time.
 - In commit messages and PR descriptions, no line breaks inside a
   paragraph. Git clients wrap to their own width.
