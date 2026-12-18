@@ -1,8 +1,9 @@
 /**
  * Open a component as an overlay and own everything around it: the rounded
  * frame with a painted title, mouse coordinates shifted into the frame, the
- * outside-click policy, hide and show around dialogs, the refresh timer, and the
- * image shield that keeps inline images from drawing over the frame.
+ * outside-click policy, hide and show around dialogs, the refresh timer, the
+ * image shield that keeps inline images from drawing over the frame, and, for
+ * overlays that ask for it, holding keyboard focus against dialogs in pi's editor slot.
  * A panel draws only its text area and sees coordinates relative to it.
  */
 
@@ -25,6 +26,8 @@ export interface OverlayHost {
 	/** Show the overlay again and give it focus. */
 	show(): void;
 	isHidden(): boolean;
+	/** True while the overlay has keyboard focus. */
+	isFocused(): boolean;
 	/** Hide the overlay while `dialog` runs, then show it with focus. */
 	suspend<R>(dialog: () => Promise<R>): Promise<R>;
 	requestRender(): void;
@@ -45,6 +48,13 @@ export interface OverlaySpec {
 	outsideClick: "close" | "hide" | "none";
 	/** Redraw every this many milliseconds, for panels that show live durations. */
 	refreshMs?: number;
+	/**
+	 * Hold keyboard focus while shown. A component in pi's base layout that takes focus, such as an
+	 * `ask` form opening in the editor slot, gives it straight back, and a left press inside the
+	 * overlay focuses it. Hiding the overlay hands focus to the base component it last came from,
+	 * when that is still on screen. Another overlay opened on top keeps the focus it takes.
+	 */
+	keepFocus?: boolean;
 	/** Start watching for outside presses. Defaults to `watchOutsideClicks`. */
 	watch?: typeof watchOutsideClicks;
 	/** Build the panel. It draws inside the frame, so it gets the inner width. */
@@ -62,21 +72,32 @@ export function boxLines(inner: string[], width: number, frame: { title: string;
 	return [top, ...rows, border(`╰${"─".repeat(Math.max(width - 2, 0))}╯`)];
 }
 
+/** What `Framed` does about focus beyond passing it to the panel. */
+interface FocusHooks {
+	/** Called a microtask after the overlay loses focus, unless it was disposed by then. */
+	onBlur?: () => void;
+	/** Ask pi to focus the overlay on a left press inside it. */
+	focusOnPress: boolean;
+}
+
 /** The component the overlay shows: a panel inside a frame. */
 class Framed implements Component {
 	private width = 0;
 	private height = 0;
 	private captured = false;
+	private disposed = false;
 	private readonly refresh?: ReturnType<typeof setInterval>;
 	private readonly unshield: () => void;
 	private readonly panel: Panel;
 	private readonly spec: OverlaySpec;
 	private readonly theme: Theme;
+	private readonly hooks: FocusHooks;
 
-	constructor(panel: Panel, spec: OverlaySpec, theme: Theme, tui: TUI) {
+	constructor(panel: Panel, spec: OverlaySpec, theme: Theme, tui: TUI, hooks: FocusHooks) {
 		this.panel = panel;
 		this.spec = spec;
 		this.theme = theme;
+		this.hooks = hooks;
 		this.unshield = shieldImages(tui);
 		if (spec.refreshMs) {
 			this.refresh = setInterval(() => tui.requestRender(), spec.refreshMs);
@@ -88,8 +109,11 @@ class Framed implements Component {
 		return this.panel.focused ?? false;
 	}
 
+	/** pi sets this inside its focus change, so the blur hook waits a microtask to see where focus went. */
 	set focused(value: boolean) {
 		if ("focused" in this.panel) this.panel.focused = value;
+		const onBlur = this.hooks.onBlur;
+		if (!value && onBlur) queueMicrotask(() => this.disposed || onBlur());
 	}
 
 	render(width: number): string[] {
@@ -108,11 +132,12 @@ class Framed implements Component {
 
 	/** Shift the event into the text area. A press on the frame is swallowed, except while a drag that began inside holds the mouse. */
 	handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+		const focus = this.hooks.focusOnPress && event.type === "press" && event.button === "left";
 		const onBorder = event.x === 0 || event.x === this.width - 1 || event.y === 0 || event.y === this.height - 1;
-		if (onBorder && !this.captured) return { handled: true };
+		if (onBorder && !this.captured) return focus ? { handled: true, focus } : { handled: true };
 		const result = this.panel.handleMouse?.({ ...event, x: event.x - FRAME_LEFT, y: event.y - FRAME_TOP });
 		this.captured = result?.capture === true;
-		return result;
+		return focus ? { ...result, handled: true, focus } : result;
 	}
 
 	invalidate(): void {
@@ -120,10 +145,33 @@ class Framed implements Component {
 	}
 
 	dispose(): void {
+		this.disposed = true;
 		if (this.refresh) clearInterval(this.refresh);
 		this.unshield();
 		this.panel.dispose?.();
 	}
+}
+
+/** The focused component, read through pi-tui's renderer. `getFocusedComponent` is public there but missing from the `TUI` interface. */
+function focusedIn(tui: TUI): Component | undefined {
+	return (tui as Partial<{ getFocusedComponent(): Component | null }>).getFocusedComponent?.() ?? undefined;
+}
+
+/** True when `target` is one of `nodes` or nested under one through `children`. Overlays are not in the tree, so this tells base components from overlays. Searches last children first, since the editor slot sits below the transcript. */
+function contains(nodes: readonly Component[], target: Component): boolean {
+	for (let i = nodes.length - 1; i >= 0; i--) {
+		const node = nodes[i]!;
+		if (node === target) return true;
+		const children = (node as { children?: unknown }).children;
+		if (Array.isArray(children) && contains(children as Component[], target)) return true;
+	}
+	return false;
+}
+
+/** The focused component when it is mounted in pi's base layout, such as the editor or a dialog in its slot. */
+function baseFocus(tui: TUI | undefined): Component | undefined {
+	const focused = tui && focusedIn(tui);
+	return focused && contains(tui.children, focused) ? focused : undefined;
 }
 
 /** Open `spec` as an overlay and resolve with the value it closes with. The outside-click watch stops when the overlay closes. */
@@ -132,14 +180,39 @@ export async function openOverlay<T = void>(ui: Pick<ExtensionUIContext, "custom
 	let tuiRef: TUI | undefined;
 	let finish: ((result: T) => void) | undefined;
 	let unwatch: (() => void) | undefined;
+	/** Under `keepFocus`, the base component focus last came from, so hiding can hand it back. */
+	let yielded: Component | undefined;
+	const remember = () => {
+		const base = spec.keepFocus ? baseFocus(tuiRef) : undefined;
+		if (base) yielded = base;
+	};
+	/** Take focus back when a base component took it while the overlay is shown. */
+	const reclaim = () => {
+		if (!handle || handle.isHidden() || handle.isFocused()) return;
+		const base = baseFocus(tuiRef);
+		if (!base) return;
+		yielded = base;
+		handle.focus();
+	};
+	/** pi sends focus to whatever had it when the overlay opened, which is stale once a dialog replaced the editor. Send it to the remembered base component instead, unless another overlay is showing. */
+	const handBack = () => {
+		if (!tuiRef || !yielded || tuiRef.hasOverlay() || !contains(tuiRef.children, yielded)) return;
+		tuiRef.setFocus(yielded);
+	};
 	const host: OverlayHost = {
 		close: () => finish?.(undefined as T),
-		hide: () => handle?.setHidden(true),
+		hide: () => {
+			const handBackAfter = spec.keepFocus && (handle?.isFocused() ?? false);
+			handle?.setHidden(true);
+			if (handBackAfter) handBack();
+		},
 		show: () => {
+			remember();
 			handle?.setHidden(false);
 			handle?.focus();
 		},
 		isHidden: () => handle?.isHidden() ?? false,
+		isFocused: () => handle?.isFocused() ?? false,
 		suspend: async (dialog) => {
 			host.hide();
 			try {
@@ -155,7 +228,9 @@ export async function openOverlay<T = void>(ui: Pick<ExtensionUIContext, "custom
 			(tui, theme, _keybindings, done) => {
 				tuiRef = tui;
 				finish = done;
-				return new Framed(spec.build(host, tui, theme), spec, theme, tui);
+				remember();
+				const hooks = { onBlur: spec.keepFocus ? reclaim : undefined, focusOnPress: spec.keepFocus === true };
+				return new Framed(spec.build(host, tui, theme), spec, theme, tui, hooks);
 			},
 			{
 				overlay: true,
@@ -174,6 +249,7 @@ export async function openOverlay<T = void>(ui: Pick<ExtensionUIContext, "custom
 		handle = undefined;
 		finish = undefined;
 		tuiRef = undefined;
+		yielded = undefined;
 	}
 }
 

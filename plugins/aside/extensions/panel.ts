@@ -4,6 +4,10 @@
  * a moment after a copy. It talks to the side agent through a `PanelBackend`,
  * so tests run it with a fake.
  *
+ * While shown, the panel keeps keyboard focus. When the main agent asks a
+ * question, its form waits in the editor slot and the status line says so,
+ * and hiding the panel hands focus to the form.
+ *
  * The input line takes three commands besides questions, offered by autocomplete
  * after a `/`: `/new` starts a fresh aside session, `/resume` opens a picker over
  * this main session's earlier asides, and `/model` opens a picker over the side agent's models.
@@ -125,6 +129,8 @@ export interface PanelOptions {
 	cwd?: string;
 	/** Hide the panel and hand focus back to main. */
 	hide: () => void;
+	/** True while the main agent waits on an answer in its own form. The status line says so. Omitted means never. */
+	mainAsking?: () => boolean;
 	/** Copy selected text to the clipboard. Defaults to `copyToClipboard`. */
 	copyToClipboard?: (text: string, terminal: { write(data: string): void }) => unknown;
 	/** Clock in milliseconds. Defaults to `Date.now`. */
@@ -296,10 +302,16 @@ export class AsidePanel implements Component, Focusable {
 		const body = this.picker ? this.pickerLines(inner) : this.bodyLines(inner);
 		while (body.length < this.bodyRows) body.push("");
 
-		const status = this.feedback.active()
-			? theme.fg("success", "copied")
-			: theme.fg("dim", this.picker ? `↑↓ pick · enter ${this.picker.verb} · esc cancel` : `${this.model} · esc hide`);
-		return [...body, ...editorLines, status];
+		return [...body, ...editorLines, this.statusLine()];
+	}
+
+	/** `copied` for a moment after a copy, the picker's keys, main's open question, or the model and the hide key. */
+	private statusLine(): string {
+		const theme = this.o.theme;
+		if (this.feedback.active()) return theme.fg("success", "copied");
+		if (this.picker) return theme.fg("dim", `↑↓ pick · enter ${this.picker.verb} · esc cancel`);
+		if (this.o.mainAsking?.()) return `${theme.fg("dim", `${this.model} · `)}${theme.fg("warning", `main agent has a question · ${TOGGLE_KEY} to answer`)}`;
+		return theme.fg("dim", `${this.model} · esc hide`);
 	}
 
 	private bodyLines(inner: number): string[] {

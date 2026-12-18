@@ -3,6 +3,7 @@
 import * as path from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import { type ExtensionAPI, type ExtensionContext, getAgentDir, SessionManager, type Theme } from "@earendil-works/pi-coding-agent";
+import { isKeyRelease, matchesKey } from "@earendil-works/pi-tui";
 import { AsideChild } from "./child.ts";
 import { type OverlayHost, OverlaySlot } from "../../shared/overlay.ts";
 import { modelAlias } from "../../shared/model-alias.ts";
@@ -30,6 +31,8 @@ import {
 } from "./panel.ts";
 
 const FIRST_MESSAGE_CAP = 60;
+/** The main agent's question tool. While a call is open its form waits in the editor slot, and the panel's status line says so. */
+const QUESTION_TOOL = "ask";
 
 function sessionDir(): string {
 	return process.env.PI_ASIDE_SESSION_DIR || path.join(getAgentDir(), "aside-sessions");
@@ -232,9 +235,9 @@ function formatWhen(date: Date): string {
 	return sameDay ? time : `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${time}`;
 }
 
-/** Hide a shown panel, or show a hidden one and bring it current, which counts as a panel open. */
+/** Hide a panel that has focus, or show and focus one that is hidden or unfocused and bring it current, which counts as a panel open. */
 async function toggleHidden(host: OverlayHost, t: Aside): Promise<void> {
-	if (!host.isHidden()) {
+	if (!host.isHidden() && host.isFocused()) {
 		host.hide();
 		return;
 	}
@@ -242,22 +245,26 @@ async function toggleHidden(host: OverlayHost, t: Aside): Promise<void> {
 	await t.syncName().catch(() => {});
 }
 
-/** Show the panel as an overlay and resolve when it closes. */
-async function openPanel(ctx: ExtensionContext, t: Aside): Promise<void> {
+/** Show the panel as an overlay and resolve when it closes. The panel keeps focus while shown, so a main agent question waits in the editor slot until the panel is hidden. */
+async function openPanel(ctx: ExtensionContext, t: Aside, mainAsking: () => boolean): Promise<void> {
 	let paint: Theme | undefined;
 	await t.slot.open(ctx.ui, {
 		options: OVERLAY_OPTIONS,
 		title: () => paint?.bold(" aside ") ?? " aside ",
 		outsideClick: "hide",
+		keepFocus: true,
 		build: (host, tui, theme) => {
 			paint = theme;
-			return new AsidePanel({ tui, theme, backend: t, model: t.modelLabel(), cwd: ctx.cwd, hide: () => host.hide() });
+			return new AsidePanel({ tui, theme, backend: t, model: t.modelLabel(), cwd: ctx.cwd, hide: () => host.hide(), mainAsking });
 		},
 	});
 }
 
 export default function aside(pi: ExtensionAPI): void {
 	let current: Aside | undefined;
+	/** The main agent's open question calls, by tool call id. */
+	const questions = new Set<string>();
+	const mainAsking = () => questions.size > 0;
 
 	/** The aside for the current main session, bound to this context. Undefined outside the TUI, after a notice. */
 	const asideFor = (ctx: ExtensionContext): Aside | undefined => {
@@ -276,7 +283,7 @@ export default function aside(pi: ExtensionAPI): void {
 		const t = asideFor(ctx);
 		if (!t) return;
 		if (t.slot.active) await toggleHidden(t.slot.active, t);
-		else await openPanel(ctx, t);
+		else await openPanel(ctx, t, mainAsking);
 	};
 
 	/** Stop the side agent and start the next question on a fresh aside session. */
@@ -296,7 +303,25 @@ export default function aside(pi: ExtensionAPI): void {
 	pi.on("session_start", (_event, ctx) => {
 		current?.slot.close();
 		current = new Aside(pi, ctx, ctx.sessionManager.getSessionId());
+		questions.clear();
+		// pi routes extension shortcuts through the main editor only, so the toggle key is caught here
+		// as well, where it works with a dialog such as an ask form holding focus.
+		ctx.ui.onTerminalInput((data) => {
+			if (!matchesKey(data, TOGGLE_KEY)) return undefined;
+			if (!isKeyRelease(data)) void toggle(ctx);
+			return { consume: true };
+		});
 	});
+
+	/** Track the main agent's open questions and redraw the panel when the set changes. */
+	const trackQuestion = (event: { toolName: string; toolCallId: string }, open: boolean) => {
+		if (event.toolName !== QUESTION_TOOL) return;
+		if (open) questions.add(event.toolCallId);
+		else questions.delete(event.toolCallId);
+		current?.slot.active?.requestRender();
+	};
+	pi.on("tool_execution_start", (event) => trackQuestion(event, true));
+	pi.on("tool_execution_end", (event) => trackQuestion(event, false));
 
 	pi.on("session_shutdown", async () => {
 		const t = current;

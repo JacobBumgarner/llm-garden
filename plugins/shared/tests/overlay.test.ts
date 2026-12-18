@@ -21,6 +21,7 @@ function fakeUi() {
 		setHidden: (value: boolean) => void (seen.hidden = value),
 		isHidden: () => seen.hidden,
 		focus: () => void seen.focuses++,
+		isFocused: () => !seen.hidden,
 		getBounds: () => (seen.hidden ? undefined : BOUNDS),
 	};
 	const tui = { requestRender: () => void seen.renders++, terminal: { rows: 24, columns: 80, write() {} } };
@@ -235,5 +236,154 @@ describe("OverlaySlot", () => {
 		state.send(press(0, 0));
 		await opened;
 		assert.equal(slot.active, undefined);
+	});
+});
+
+/**
+ * A fake pi renderer for focus: a base tree with an editor slot, one overlay, and the focus moves
+ * pi makes. Focusing a component sets `focused` on the one losing focus first, as pi-tui does.
+ */
+function focusUi() {
+	const editor = { name: "editor", render: () => [], invalidate() {} };
+	const slot = { children: [editor as object] };
+	let focused: object | null = editor;
+	let overlay: { focused?: boolean } | undefined;
+	let preFocus: object | null = null;
+	let hidden = false;
+	let others = 0;
+	const setFocus = (next: object | null) => {
+		const prev = focused as { focused?: boolean } | null;
+		if (prev && "focused" in prev) prev.focused = false;
+		focused = next;
+		const now = next as { focused?: boolean } | null;
+		if (now && "focused" in now) now.focused = true;
+	};
+	const tui = {
+		children: [{ children: [] }, slot],
+		terminal: { rows: 24, columns: 80, write() {} },
+		requestRender() {},
+		getFocusedComponent: () => focused,
+		setFocus,
+		hasOverlay: () => (overlay !== undefined && !hidden) || others > 0,
+	};
+	const handle = {
+		setHidden: (value: boolean) => {
+			if (hidden === value) return;
+			hidden = value;
+			if (value && focused === overlay) setFocus(preFocus);
+			if (!value) setFocus(overlay!);
+		},
+		isHidden: () => hidden,
+		isFocused: () => focused === overlay,
+		focus: () => !hidden && setFocus(overlay!),
+		getBounds: () => (hidden ? undefined : BOUNDS),
+	};
+	const ui = {
+		custom: (factory: (...args: unknown[]) => never, options: { onHandle?: (h: unknown) => void }) =>
+			new Promise(() => {
+				overlay = factory(tui, { fg: (_c: string, t: string) => t }, {}, () => {});
+				preFocus = focused;
+				setFocus(overlay!);
+				options.onHandle?.(handle);
+			}),
+	} as never;
+	/** Put `dialog` in the editor slot and focus it, as pi does for an inline custom component. */
+	const openDialog = (dialog: object) => {
+		slot.children = [dialog];
+		setFocus(dialog);
+	};
+	const closeDialog = () => {
+		slot.children = [editor];
+		setFocus(editor);
+	};
+	/** Focus an overlay that is not in the base tree, as a second extension overlay would. */
+	const focusOther = (other: object) => {
+		others++;
+		setFocus(other);
+	};
+	return { ui, editor, openDialog, closeDialog, focusOther, focused: () => focused, overlay: () => overlay };
+}
+
+const microtask = () => new Promise<void>((r) => queueMicrotask(r));
+
+describe("keepFocus", () => {
+	const keep = (hostOut?: (h: OverlayHost) => void) => spec({ outsideClick: "none", keepFocus: true, hostOut });
+
+	it("takes focus back from a dialog that opens in the editor slot while shown", async () => {
+		const f = focusUi();
+		void openOverlay(f.ui, keep());
+		const dialog = { name: "ask" };
+		f.openDialog(dialog);
+		assert.equal(f.focused(), dialog);
+		await microtask();
+		assert.equal(f.focused(), f.overlay());
+	});
+
+	it("leaves the dialog focused without keepFocus", async () => {
+		const f = focusUi();
+		void openOverlay(f.ui, spec({ outsideClick: "none" }));
+		const dialog = { name: "ask" };
+		f.openDialog(dialog);
+		await microtask();
+		assert.equal(f.focused(), dialog);
+	});
+
+	it("hands focus to the dialog on hide, not the editor it opened over", async () => {
+		const f = focusUi();
+		let host!: OverlayHost;
+		void openOverlay(f.ui, keep((h) => (host = h)));
+		const dialog = { name: "ask" };
+		f.openDialog(dialog);
+		await microtask();
+		host.hide();
+		assert.equal(f.focused(), dialog);
+		await microtask();
+		assert.equal(f.focused(), dialog, "a hidden overlay does not reclaim");
+	});
+
+	it("hands focus to the editor on hide once the dialog has closed", async () => {
+		const f = focusUi();
+		let host!: OverlayHost;
+		void openOverlay(f.ui, keep((h) => (host = h)));
+		f.openDialog({ name: "ask" });
+		await microtask();
+		f.closeDialog();
+		await microtask();
+		assert.equal(f.focused(), f.overlay(), "closing the dialog sends focus back to the overlay too");
+		host.hide();
+		assert.equal(f.focused(), f.editor, "a stale dialog is not focused");
+	});
+
+	it("shows and focuses again from a dialog, then hands back to it", async () => {
+		const f = focusUi();
+		let host!: OverlayHost;
+		void openOverlay(f.ui, keep((h) => (host = h)));
+		host.hide();
+		const dialog = { name: "ask" };
+		f.openDialog(dialog);
+		host.show();
+		assert.equal(f.focused(), f.overlay());
+		assert.equal(host.isFocused(), true);
+		host.hide();
+		assert.equal(f.focused(), dialog);
+	});
+
+	it("leaves focus with another overlay that takes it", async () => {
+		const f = focusUi();
+		void openOverlay(f.ui, keep());
+		const other = { name: "subagents", focused: false };
+		f.focusOther(other);
+		await microtask();
+		assert.equal(f.focused(), other);
+	});
+
+	it("asks pi for focus on a left press inside, frame included", () => {
+		const f = focusUi();
+		void openOverlay(f.ui, keep());
+		const framed = f.overlay() as unknown as { render(w: number): string[]; handleMouse(e: TuiMouseEvent): { focus?: boolean } | undefined };
+		framed.render(20);
+		assert.equal(framed.handleMouse(mouse("press", 5, 1))?.focus, true);
+		assert.equal(framed.handleMouse(mouse("press", 0, 0))?.focus, true);
+		assert.equal(framed.handleMouse({ type: "wheel", button: "none", x: 5, y: 1 } as unknown as TuiMouseEvent)?.focus, undefined);
 	});
 });

@@ -82,7 +82,7 @@ class FakeBackend implements PanelBackend {
 	}
 }
 
-function setup(backend = new FakeBackend(), rows = 30, panelTheme = theme, copy?: (t: string) => void, now?: () => number) {
+function setup(backend = new FakeBackend(), rows = 30, panelTheme = theme, copy?: (t: string) => void, now?: () => number, mainAsking?: () => boolean) {
 	const log = { renders: 0, hide: 0 };
 	const tui = { terminal: { rows, columns: 100, write() {} }, requestRender: () => void log.renders++ } as unknown as TUI;
 	const panel = new AsidePanel({
@@ -93,6 +93,7 @@ function setup(backend = new FakeBackend(), rows = 30, panelTheme = theme, copy?
 		hide: () => void log.hide++,
 		copyToClipboard: copy,
 		now,
+		mainAsking,
 	});
 	return { panel, backend, log };
 }
@@ -394,6 +395,19 @@ describe("keys", () => {
 		await tick();
 		panel.handleInput("alt+/");
 		assert.equal(log.hide, 1);
+	});
+
+	it("says in the status line when the main agent has a question, and keeps typed keys", async () => {
+		let asking = false;
+		const { panel } = setup(new FakeBackend(), 30, theme, undefined, undefined, () => asking);
+		await tick();
+		assert.match(panel.render(56).at(-1) ?? "", /opus 5 · esc hide/);
+		asking = true;
+		assert.match(panel.render(80).at(-1) ?? "", /opus 5 · main agent has a question · alt\+\/ to answer/);
+		panel.handleInput("1");
+		assert.match(text(panel, 80), /(^|\n)\s*1\s*(\n|$)/, "a digit lands in the panel's editor");
+		asking = false;
+		assert.match(panel.render(56).at(-1) ?? "", /opus 5 · esc hide/);
 	});
 
 	it("aborts on Esc while streaming and hides on Esc while idle", async () => {
