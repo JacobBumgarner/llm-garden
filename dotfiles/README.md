@@ -7,7 +7,7 @@ My Mac configs, plus an install script so they move to a new computer.
 From the repo root:
 
 ```
-brew bundle --file dotfiles/Brewfile   # lazygit, delta, gh, ripgrep, tmux, tuicr, ghostty, herdr
+brew bundle --file dotfiles/Brewfile   # lazygit, delta, gh, ripgrep, tmux, tuicr, ghostty, rex
 sh dotfiles/install.sh                 # copy configs into place, add the delta include to ~/.gitconfig
 ```
 
@@ -26,6 +26,6 @@ main README.
 | File | Location |
 | --- | --- |
 | `ghostty/config` | `~/.config/ghostty/config` |
-| `herdr/` | `~/.config/herdr-app/` (layout, mods, and `keys.json`, see [`herdr/README.md`](herdr/README.md)) |
+| `rex/init.lua` | `~/.config/rex/init.lua` (see [`rex/README.md`](rex/README.md)) |
 | `lazygit/config.yml` | `~/.config/lazygit/config.yml` |
 | `git/delta.gitconfig` | `~/.config/git/delta.gitconfig` |

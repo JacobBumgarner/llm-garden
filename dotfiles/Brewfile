@@ -16,4 +16,4 @@ brew "tuicr"
 # brew "yazi"
 
 cask "ghostty"
-cask "herdr-app"
+cask "rex-app"

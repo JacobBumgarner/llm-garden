@@ -82,11 +82,13 @@ Update with `/plugin marketplace update llm-garden`.
 
 [`dotfiles/`](dotfiles/) holds my Mac configs and the new Mac setup steps.
 The terminal app I'm using at the time has its own folder and README there,
-currently [`dotfiles/herdr/`](dotfiles/herdr/).
+currently [`dotfiles/rex/`](dotfiles/rex/).
 
 ## Archive
 
 `archive/` keeps tools and configs I've stopped using. Nothing under it is
-installed or loaded. [`archive/cmux/`](archive/cmux/) holds my
+installed or loaded. [`archive/herdr/`](archive/herdr/) holds my
+[Herdr](https://herdr.dev) setup from before I moved to Rex, and
+[`archive/cmux/`](archive/cmux/) holds my
 [cmux](https://github.com/manaflow-ai/cmux) setup from before I moved to Herdr.
 
