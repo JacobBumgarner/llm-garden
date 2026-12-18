@@ -1,7 +1,7 @@
 # Rex
 
-My [Rex](https://www.superlogical.com/rex) config. `dotfiles/install.sh`
-copies it into place.
+My [Rex](https://www.superlogical.com/rex) config. The [dotfiles README](../README.md)
+lists where it goes.
 
 | File | Location |
 | --- | --- |
