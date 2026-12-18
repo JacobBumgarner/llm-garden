@@ -15,7 +15,8 @@
  *   alt+t or /actions opens a centered modal panel that streams every call with its status,
  *   duration, and the tail of its output under a header carrying the prompt that started the turn,
  *   with a dashed rule between steps; a click on a counter opens it scrolled to that counter's
- *   calls. Long bash commands break one pipeline step per line and every line wraps to the panel
+ *   calls, or following the end when the counter is the latest. Long bash commands break one
+ *   pipeline step per line and every line wraps to the panel
  *   width. It follows new calls while scrolled to the end, and a drag inside it copies the
  *   selected text.
  * - `strips`: a tool renderer resolver replaces the renderers of every tool, registered or not, with
@@ -222,7 +223,7 @@ const EMPTY: Component = { render: () => [], invalidate: () => {} };
 /**
  * The one line a turn's hidden calls leave in the transcript: a status glyph (hollow while any call
  * runs, filled once done), the count, an error count when any call failed, and the key that opens the panel.
- * A left click on the line opens the panel scrolled to the calls it stands for.
+ * A left click on the line opens the panel scrolled to the calls it stands for, or at the end when they are the latest.
  */
 class Counter implements Component {
 	private count: () => GroupCount;

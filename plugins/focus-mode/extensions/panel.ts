@@ -13,7 +13,9 @@
  * transcript's user-message colors, and a turn without calls says so under its header. Within a
  * turn, a dashed rule separates steps: the runs of calls the agent made between pieces of text.
  * Opened with a target step or turn, the panel scrolls so that step or turn's first line is at the
- * top instead of following the end. The overlay wrapper draws the frame and redraws each second so
+ * top instead of following the end, unless the target is the latest one, which follows the end so
+ * its newest calls show and new ones keep arriving in view. The overlay wrapper draws the frame
+ * and redraws each second so
  * running durations advance, so the panel draws only its text area. Esc, q, space, or the opening
  * shortcut closes it; ↑/↓, PgUp/PgDn, Home, End, and the wheel scroll. A drag over the body selects
  * text, copies it to the clipboard on release, and leaves it highlighted until the next press or
@@ -278,7 +280,7 @@ export class ActionsPanel implements Component {
 		label?: (group: number) => string;
 		/** Text after "actions" in the title rule, naming whose actions these are. */
 		title?: string;
-		/** A step or turn to open scrolled to; without it the view follows the end. */
+		/** A step or turn to open scrolled to; without it, or when it is the latest, the view follows the end. */
 		target?: PanelTarget;
 		rows: () => number;
 		requestRender: () => void;
@@ -363,8 +365,10 @@ export class ActionsPanel implements Component {
 		const body = layout.lines;
 		for (let i = 0; i < BODY_PAD_BOTTOM; i++) body.push("");
 		if (this.target) {
-			const line = "step" in this.target ? layout.stepAt.get(this.target.step) : layout.groupAt.get(this.target.group);
-			if (line !== undefined) {
+			const starts = "step" in this.target ? layout.stepAt : layout.groupAt;
+			const line = starts.get("step" in this.target ? this.target.step : this.target.group);
+			// The latest step or turn starts last; following the end shows its newest calls and keeps up with new ones.
+			if (line !== undefined && line < Math.max(...starts.values())) {
 				this.viewport.top = line;
 				this.viewport.pinned = false;
 			}

@@ -9,6 +9,7 @@ import {
 	groupHeader,
 	type PanelStyle,
 	panelRows,
+	type PanelTarget,
 	wrapRow,
 } from "../extensions/panel.ts";
 
@@ -163,12 +164,13 @@ describe("bodyLines", () => {
 describe("ActionsPanel", () => {
 	const theme = { ...style, bg: (_c: unknown, t: string) => t } as unknown as ConstructorParameters<typeof ActionsPanel>[0]["theme"];
 
-	function panel(entries: ActionEntry[], rows: number) {
+	function panel(entries: ActionEntry[], rows: number, target?: PanelTarget) {
 		let closed = false;
 		let renders = 0;
 		const written: string[] = [];
 		const component = new ActionsPanel({
 			entries: () => entries,
+			target,
 			rows: () => rows,
 			requestRender: () => renders++,
 			theme,
@@ -214,6 +216,45 @@ describe("ActionsPanel", () => {
 		component.handleInput("end");
 		assert.ok(component.render(28)[0]!.includes("read f4"));
 		component.dispose();
+	});
+
+	it("opens an earlier step at its first line and stays there as calls arrive", () => {
+		const entries = [
+			...Array.from({ length: 4 }, (_, i) => entry({ id: `a${i}`, name: "read", step: 1, args: { path: `a${i}` } })),
+			...Array.from({ length: 4 }, (_, i) => entry({ id: `b${i}`, name: "read", step: 2, args: { path: `b${i}` } })),
+		];
+		const { component } = panel(entries, 6, { step: 1 });
+		assert.ok(component.render(28)[0]!.includes("read a0"));
+		entries.push(entry({ id: "b4", name: "read", step: 2, args: { path: "b4" } }));
+		assert.ok(component.render(28)[0]!.includes("read a0"));
+		component.dispose();
+	});
+
+	it("opens an earlier turn at its header", () => {
+		const entries = [
+			...Array.from({ length: 4 }, (_, i) => entry({ id: `a${i}`, name: "read", group: 1, step: 1, args: { path: `a${i}` } })),
+			entry({ id: "b", name: "read", group: 2, step: 2, args: { path: "b" } }),
+		];
+		const { component } = panel(entries, 6, { group: 1 });
+		const lines = component.render(28);
+		component.dispose();
+		assert.ok(lines[1]!.includes("read a0"), lines.join("\n"));
+	});
+
+	it("opens the latest step or turn following the end, and keeps following", () => {
+		for (const target of [{ step: 2 }, { group: 1 }] satisfies PanelTarget[]) {
+			const entries = [
+				entry({ id: "a", name: "read", step: 1, args: { path: "a" } }),
+				...Array.from({ length: 4 }, (_, i) => entry({ id: `b${i}`, name: "read", step: 2, args: { path: `b${i}` } })),
+			];
+			const { component } = panel(entries, 6, target);
+			const first = component.render(28);
+			assert.ok(first[1]!.includes("read b3"), `${JSON.stringify(target)}: ${first.join("\n")}`);
+			entries.push(entry({ id: "b4", name: "read", step: 2, args: { path: "b4" } }));
+			const later = component.render(28);
+			assert.ok(later[1]!.includes("read b4"), `${JSON.stringify(target)}: ${later.join("\n")}`);
+			component.dispose();
+		}
 	});
 
 	it("ignores g and G", () => {
