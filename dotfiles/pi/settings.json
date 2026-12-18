@@ -1,0 +1,41 @@
+{
+  "httpIdleTimeoutMs": 30000,
+  "theme": "dense-light/dense",
+  "outputPad": 1,
+  "transport": "sse",
+  "terminal": {
+    "clearOnShrink": true,
+    "imageWidthCells": 80,
+    "showImages": true
+  },
+  "showHardwareCursor": true,
+  "warnings": {
+    "anthropicExtraUsage": false
+  },
+  "enabledModels": [
+    "anthropic/claude-fable-5-2",
+    "anthropic/claude-sonnet-5-5",
+    "anthropic/claude-haiku-5-5"
+  ],
+  "editorPaddingX": 1,
+  "markdown": {
+    "mermaid": "final",
+    "codeBlockIndent": ""
+  },
+  "enableInstallTelemetry": false,
+  "tuiMode": "fullscreen",
+  "fullscreenExitOutput": "resume-hint",
+  "quietStartup": "header",
+  "hideThinkingBlock": false,
+  "compaction": {
+    "reserveTokens": 40000,
+    "modelOverrides": {
+      "anthropic/claude-fable-5-2": {
+        "reserveTokens": 160000
+      }
+    }
+  },
+  "modelThinkingLevels": {
+    "anthropic/claude-fable-5-2": "medium"
+  }
+}

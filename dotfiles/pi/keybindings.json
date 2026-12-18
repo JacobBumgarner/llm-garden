@@ -1,0 +1,5 @@
+{
+  "app.session.toggleSort": "ctrl+shift+s",
+  "app.models.save": "ctrl+shift+s",
+  "app.thinking.save": "ctrl+shift+s"
+}
