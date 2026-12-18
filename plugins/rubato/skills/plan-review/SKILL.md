@@ -74,8 +74,8 @@ verdict: go | go with changes | talk first
 
 - `verdict` is the reviewer's own call. `talk first` means the reviewer
   wants a conversation before build.
-- At most three items. Each starts with a label, or with `Missing:` for
-  something the plan does not cover.
+- Each item starts with a label, or with `Missing:` for something the
+  plan does not cover.
 - The reviewer writes or approves every word.
 
 ## share
@@ -134,8 +134,6 @@ them in a terminal.
 4. **Draft.** When the reviewer says draft, build the feedback form from
    their notes only. Ask for the verdict. Never pick it. Then list any code
    mismatch from prep that is not in the notes, and ask whether to add it.
-   If notes and added mismatches come to more than three, the reviewer picks
-   the three.
 5. **Post.** Show the final block. Once the reviewer approves it, post it
    where the place's instructions say feedback goes. If there are none,
    print it for the reviewer to send.
