@@ -1,7 +1,0 @@
-keybind = shift+enter=text:\x1b\r
-font-size = 20
-# Custom themes in ~/.config/ghostty/themes carry per-appearance cursor and
-# selection colors, since Ghostty only switches `theme` on light/dark.
-theme = dark:dense-dark, light:dense-light
-cursor-style = block
-cursor-style-blink = false
